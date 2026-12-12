@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f6f4fb"><title>Petlibro Polar</title>
+<meta name="theme-color" content="#f6f4fb"><title>polard</title>
 <style>
 :root{--bg:#f6f4fb;--card:#fff;--line:#ebe7f3;--ink:#1d1a2e;--dim:#77708f;--faint:#b4aec6;--soft:#faf9fd;
 --c1:#0aa5d6;--c2:#e2449e;--c3:#e09a00;--t1:#e3f6fc;--t2:#fde8f3;--t3:#fdf3dc;--green:#18a95f;--red:#d93a4c}
@@ -9,7 +9,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system
 .wrap{max-width:980px;margin:0 auto;padding:16px 14px calc(28px + env(safe-area-inset-bottom))}
 .c1{--c:var(--c1);--t:var(--t1)}.c2{--c:var(--c2);--t:var(--t2)}.c3{--c:var(--c3);--t:var(--t3)}
 header{display:flex;align-items:center;gap:8px;margin-bottom:12px}
-h1{margin:0 auto 0 2px;font-size:22px;font-weight:800;letter-spacing:-.02em}
+h1{margin:0 auto 0 2px;font-size:22px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:baseline;gap:9px}
+/* device switcher: the title itself, the other feeder faint */
+h1 a{color:var(--faint);text-decoration:none;transition:color .15s}h1 a:hover{color:var(--dim)}h1 a.on{color:var(--ink);pointer-events:none}
+h1 i{font-style:normal;font-weight:400;color:var(--line)}
 .st{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--dim);background:#fff;border:1px solid var(--line);padding:4px 10px;border-radius:99px;white-space:nowrap}
 .st i{width:8px;height:8px;border-radius:50%;background:var(--green)}.st.bad{color:var(--red);border-color:#f3c6cc}.st.bad i{background:var(--red)}
 .card{background:var(--card);border-radius:20px;box-shadow:0 1px 2px #1d1a2e0d,0 8px 30px -14px #4a2f8a22;padding:16px}
@@ -94,12 +97,23 @@ details>.in{margin-top:12px}
 .evs table{width:100%;border-collapse:collapse;font-size:12.5px}.evs td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
 .evs .t{font-family:ui-monospace,monospace;color:var(--dim);white-space:nowrap}.evs .d{color:var(--dim);overflow-wrap:anywhere}
 .badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}
+/* air */
+.tiles{display:flex;gap:8px;margin-top:10px}
+.tile{flex:1;border-radius:14px;padding:9px 11px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.tile small{display:block;font-size:11.5px;font-weight:600;color:var(--dim)}.tile b{font-size:17px;font-variant-numeric:tabular-nums}
+.tile.warn{background:#fdecee;box-shadow:inset 0 0 0 1px #f3c6cc}.tile.warn b{color:var(--red)}
+.days{display:flex;gap:4px;flex-wrap:wrap}
+.days button{width:38px;min-height:34px;padding:0;border-radius:10px;border:1px solid var(--line);background:#fff;font:inherit;font-size:12.5px;font-weight:600;color:var(--dim);cursor:pointer}
+.days button.on{background:var(--c);border-color:var(--c);color:#fff}
+.ed.air{grid-template-columns:1fr 1fr;padding-left:48px}.ed.air .full{grid-column:1/-1}
+.it.miss .box{background:#fdecee}.it.miss .tag{color:var(--red)}
 .foot{font-size:11.5px;color:var(--faint);text-align:center;margin-top:16px;overflow-wrap:anywhere}
 #toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none;font-size:14px;max-width:90vw;text-align:center;z-index:9}#toast.show{opacity:1}
 @media(max-width:480px){.evs td.t{white-space:normal;width:74px}}
 </style></head><body><div class="wrap">
-<header><h1>Polar</h1><span class="st" id="c-online"><i></i>…</span><span class="st" id="c-temp">– °C</span></header>
+<header><h1 id="devnav">Polar</h1><span class="st" id="c-online"><i></i>…</span><span class="st" id="c-temp">–</span></header>
 
+<div id="v-polar">
 <section class="card strip" id="now"><div class="txt"><b id="now-h">Loading…</b><span id="now-s"></span></div><span class="cat" id="now-cat" hidden><i></i><span id="now-cat-t" style="color:inherit;font-size:inherit">at the bowl</span></span></section>
 
 <div class="layout">
@@ -127,6 +141,35 @@ details>.in{margin-top:12px}
   </div></details>
  </div>
 </div>
+</div>
+
+<div id="v-air" hidden>
+<section class="card strip c1" id="a-now"><div class="txt"><b id="a-now-h">Loading…</b><span id="a-now-s"></span></div><span class="cat" id="a-busy" hidden><i></i>dispensing</span></section>
+<div class="layout">
+ <div class="col">
+  <section class="card c1"><div class="hd" style="margin-bottom:6px"><span class="k">Today</span><span class="tstat" id="a-tstat"></span></div><div id="a-agenda"><div class="empty">Loading…</div></div></section>
+ </div>
+ <div class="col">
+  <section class="card"><div class="k">Feeder</div>
+   <div class="tiles"><div class="tile" id="a-food"><small>Food</small><b>–</b></div><div class="tile" id="a-bat"><small>Power</small><b>–</b></div></div>
+   <div class="win c1" style="border:0;padding-bottom:0"><span class="t" style="font-size:15px;font-weight:600">Light</span><span class="m" id="a-light-t"></span>
+    <label class="sw" style="margin-left:auto"><input type="checkbox" id="a-light" onchange="airLight(this)" aria-label="Light"><span></span></label></div>
+  </section>
+  <section class="card c1"><div class="hd"><span class="k">Schedule</span><button class="lnk" id="a-ed-btn" onclick="airEdit(true)">Edit</button></div>
+   <div id="a-plans"></div>
+   <div id="a-ed-row" hidden style="margin-top:12px"><button class="btn sm" style="width:100%;margin-bottom:8px" onclick="airAdd()">+ Add a meal</button>
+    <div class="row"><button class="btn pri" style="flex:1" onclick="airSave()">Save</button><button class="btn" onclick="airEdit(false)">Cancel</button></div></div>
+   <div class="msg" id="a-cfg-msg"></div>
+  </section>
+  <details class="card c1" id="a-manual"><summary><span class="k">Feed now</span></summary><div class="in">
+   <div class="lab" style="margin-top:0">Portions</div>
+   <div class="row" id="a-pors"></div>
+   <button class="btn pri" id="a-feed-btn" style="width:100%;margin-top:10px" onclick="airFeed()">Feed</button>
+   <div class="msg" id="a-man-msg"></div>
+  </div></details>
+ </div>
+</div>
+</div>
 
 <details class="card" id="evbox" style="margin-top:14px"><summary><span class="k">Event log (debug)</span></summary><div class="in">
  <div class="row" style="margin-bottom:10px"><select id="evf" style="width:auto;flex:1" onchange="loadEvents()"><option value="">All events</option><option value="lid_open,lid_close,thaw">Feeding</option><option value="pet_near,pet_left,ir_beam,cam_cat,cam_cat_gone">Presence</option><option value="cmd_open,cmd_close,cmd_rotate,cmd_bell,cmd_resume,open_skipped,open_blocked">Manual</option><option value="plans_pushed,plans_deferred,plans_unacked,config_changed">Plans</option><option value="event_code,offline,online,device_error,device_start,zero_state">Device</option></select>
@@ -142,7 +185,7 @@ let cfg=null,S=null,V=null,editing=false,dirty=false,openDur=+(localStorage.getI
 const pad=n=>String(n).padStart(2,'0'),hm=d=>pad(d.getHours())+':'+pad(d.getMinutes()),ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600)}
 async function j(u,o){const r=await fetch(u,o);const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw new Error(d.error||r.statusText);return d}
-async function ctl(action,extra,okmsg){try{await j('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});toast(okmsg||action+' sent');setTimeout(poll,1500)}catch(e){toast(e.message);$('man-msg').textContent=e.message}}
+async function ctl(action,extra,okmsg){try{await j('/api/control?dev='+PDEV,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});toast(okmsg||action+' sent');setTimeout(poll,1500)}catch(e){toast(e.message);$('man-msg').textContent=e.message}}
 function open_(){ctl('open',{duration:openDur},'Opening for '+left(openDur*60))}
 function dur(sec){sec=Math.round(sec);if(sec<60)return sec+' s';const m=Math.floor(sec/60),r=sec%60;return m+' min'+(r&&m<10?' '+r+' s':'')}
 function left(sec){const m=Math.max(0,Math.round(sec/60));return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'')}
@@ -225,11 +268,11 @@ function drawWins(){if(!cfg)return;$('ed-btn').hidden=editing;$('ed-row').hidden
    <label>Mode<select id="w${i}m">${['scheduled','meal','on_cat'].map(m=>`<option value="${m}" ${m==w.mode?'selected':''}>${m.replace('_','-')}</option>`).join('')}</select></label></div>`:'')).join('')}
 function editWins(on){editing=on;dirty=false;$('cfg-msg').textContent=on?`Times are ${cfg.timezone} local. Changes reach the feeder once no meal is running.`:'';drawWins()}
 $('wins').addEventListener('input',()=>{dirty=true});
-async function loadCfg(){cfg=await (await fetch('/api/config')).json();if(!editing)drawWins();render()}
+async function loadCfg(){cfg=await (await fetch('/api/config?dev='+PDEV)).json();if(!editing)drawWins();render()}
 async function saveCfg(){const windows=cfg.windows.map((w,i)=>({enabled:$(`w${i}e`).checked,start:$(`w${i}s`).value||w.start,cup:+$(`w${i}c`).value,duration:Math.max(1,Math.min(240,+$(`w${i}d`).value||w.duration)),mode:$(`w${i}m`).value}));
- try{await j('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({windows,rev:cfg.rev})});editing=false;dirty=false;await loadCfg();$('cfg-msg').textContent='Saved ✓';toast('Saved')}
+ try{await j('/api/config?dev='+PDEV,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({windows,rev:cfg.rev})});editing=false;dirty=false;await loadCfg();$('cfg-msg').textContent='Saved ✓';toast('Saved')}
  catch(e){$('cfg-msg').innerHTML='⚠️ '+e.message+' <a href="#" onclick="editWins(false);loadCfg();return false">Reload settings</a>'}}
-async function checkCfg(){if(document.hidden||!cfg)return;try{const c=await (await fetch('/api/config')).json();if(c.rev===cfg.rev)return;
+async function checkCfg(){if(VIEW!='polar'||document.hidden||!cfg)return;try{const c=await (await fetch('/api/config?dev='+PDEV)).json();if(c.rev===cfg.rev)return;
  if(!editing||!dirty){editing=false;cfg=c;drawWins();render();$('cfg-msg').textContent=''}
  else $('cfg-msg').innerHTML='⚠️ Settings were changed elsewhere. <a href="#" onclick="editWins(false);loadCfg();return false">Reload settings</a> (your unsaved edits are lost)'}catch(e){}}
 document.addEventListener('visibilitychange',checkCfg);window.addEventListener('focus',checkCfg);setInterval(checkCfg,30000);
@@ -239,12 +282,107 @@ function drawDurs(){const opts=[15,30,45,60,120];$('durs').innerHTML=opts.map(m=
  `<input type="number" inputmode="numeric" min="1" max="240" style="width:84px;min-height:38px" aria-label="Minutes" value="${openDur}" onchange="setDur(+this.value)">`}
 function setDur(m){openDur=Math.max(1,Math.min(240,Math.round(m)||45));localStorage.setItem('openDur',openDur);drawDurs();render()}
 
-async function poll(){try{S=await (await fetch('/api/status')).json();render()}catch(e){const on=$('c-online');on.className='st bad';on.innerHTML='<i></i>server unreachable'}}
-async function loadVisits(){try{V=await (await fetch('/api/visits?days=7')).json();render()}catch(e){}}
-async function loadEvents(){if(!$('evbox').open)return;const f=$('evf').value;const evs=await (await fetch('/api/events?limit=300'+(f?'&type='+f:''))).json();
- $('evt').innerHTML=evs.map(e=>{const {t,type,...r}=e;const d=Object.entries(r).map(([k,v])=>`${k}: ${Array.isArray(v)?v.join('; '):v}`).join(' · ');const dt=new Date(t*1000);
+async function poll(){try{S=await (await fetch('/api/status?dev='+PDEV)).json();render()}catch(e){const on=$('c-online');on.className='st bad';on.innerHTML='<i></i>server unreachable'}}
+async function loadVisits(){try{V=await (await fetch('/api/visits?days=7&dev='+PDEV)).json();render()}catch(e){}}
+async function loadEvents(){if(!$('evbox').open)return;const f=$('evf').value;const evs=await (await fetch('/api/events?limit=300&dev='+viewDev()+(f?'&type='+f:''))).json();
+ $('evt').innerHTML=evs.map(e=>{const {t,type,dev,...r}=e;const d=Object.entries(r).map(([k,v])=>`${k}: ${Array.isArray(v)?v.join('; '):v}`).join(' · ');const dt=new Date(t*1000);
   return `<tr><td class="t">${pad(dt.getDate())}.${pad(dt.getMonth()+1)}. ${hm(dt)}:${pad(dt.getSeconds())}</td><td><span class="badge">${LABEL[type]||type}</span></td><td class="d">${d}</td></tr>`}).join('')||'<tr><td class="d">No events yet</td></tr>'}
 $('evbox').addEventListener('toggle',loadEvents);
-drawDurs();loadCfg().then(poll);loadVisits();
-setInterval(poll,2000);setInterval(loadVisits,20000);setInterval(()=>{if($('evlive').checked)loadEvents()},8000);
+
+/* ── Air ── */
+let A=null,acfg=null,aEditing=false,aDirty=false,aPlans=[],aPor=+(localStorage.getItem('airPor')||1);
+const DN=['Mo','Tu','We','Th','Fr','Sa','Su'],por=n=>n+' portion'+(n==1?'':'s'),isoDay=d=>(d.getDay()+6)%7+1;
+const POST=b=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+function daysTxt(ds){const k=ds.join();return ds.length==7?'daily':k=='1,2,3,4,5'?'weekdays':k=='6,7'?'weekends':ds.map(x=>DN[x-1]).join(' ')}
+function nextMeal(now){if(!acfg)return null;
+ for(let dd=0;dd<8;dd++){const day=new Date(now);day.setDate(day.getDate()+dd);
+  const c=acfg.plans.filter(p=>p.enabled&&p.days.includes(isoDay(day))).map(p=>{const [h,m]=p.time.split(':').map(Number),t=new Date(day);t.setHours(h,m,0,0);return{p,t}})
+   .filter(x=>x.t>now).sort((a,b)=>a.t-b.t);if(c.length)return c[0]}
+ return null}
+function renderAir(){if(!A||!acfg)return;const now=new Date(),t0=new Date(now).setHours(0,0,0,0);
+ const on=$('c-online');on.className='st'+(A.online?'':' bad');on.innerHTML='<i></i>'+(A.online?'online':'offline');
+ $('c-temp').textContent=A.power=='mains'?'🔌 mains':A.battery!=null?`🔋 ${A.battery} %`:'–';
+ /* status strip */
+ const nx=nextMeal(now),lf=A.last_feed,nxt=nx?`Next: ${nx.p.time} · ${por(nx.p.portions)} · in ${left((nx.t-now)/1000)}`:'No meals are switched on';let h,s;
+ if(!A.online){h='Feeder is offline';s='Stored meals still run on the feeder itself'}
+ else if(A.feeding){h=`Dispensing ${por(A.feeding.expected||1)}…`;s=A.feeding.source=='manual'?'Fed by hand':'Scheduled meal'}
+ else if(A.food_ok===false){h='Food is running low';s='Refill the hopper · '+nxt}
+ else{h=lf?`Fed ${por(lf.portions)} at ${hm(new Date(lf.t*1000))}${lf.t*1000<t0?' yesterday':''}`:'Ready';s=nxt}
+ if(acfg.plans.some(p=>p.enabled)&&!A.plans_acked)s+=' · ⚠️ schedule not confirmed by the feeder yet';
+ $('a-now-h').textContent=h;$('a-now-s').textContent=s;$('a-busy').hidden=!A.feeding;
+ /* today */
+ const T=A.today||{meals:[],manual:[]};let placed=false;
+ const nowrow=`<div class="nowrow"><div class="tm">${hm(now)}</div><div class="ln"><b></b></div><div class="dotl"><span>now</span></div></div>`;
+ const put=t=>{if(!placed&&now<t){placed=true;return nowrow}return''};
+ $('a-agenda').innerHTML=T.meals.map(m=>{const [hh,mm]=m.time.split(':').map(Number),t=new Date(now);t.setHours(hh,mm,0,0);
+   const cls=m.state=='missed'?'past miss':m.state=='done'||m.state=='skipped'?'past':'';
+   const tag=m.state=='done'?(m.fed<m.portions?`fed ${m.fed} of ${m.portions}`:'fed'):m.state=='skipped'?'skipped · clock change':m.state=='missed'?'not fed':`in ${left((t-now)/1000)}`;
+   return put(t)+`<div class="it ${cls}"><div class="tm">${m.time}</div><div class="ln"><b></b></div><div class="box"><div class="h"><b>${por(m.portions)}</b><span class="tag">${tag}</span></div></div></div>`}).join('')+put(Infinity)
+  ||'<div class="empty">No meals today. Use Edit under “Schedule”.</div>';
+ const fed=T.meals.filter(m=>m.state=='done').reduce((a,m)=>a+(m.fed||0),0)+T.manual.reduce((a,m)=>a+(m.portions||0),0);
+ $('a-tstat').textContent=`${por(fed)} today`+(T.manual.length?` · by hand at ${T.manual.map(m=>m.time).join(', ')}`:'');
+ /* feeder */
+ const fd=$('a-food');fd.className='tile'+(A.food_ok===false?' warn':'');fd.querySelector('b').textContent=A.food_ok==null?'–':A.food_ok?'OK':'Low';
+ const bt=$('a-bat'),mains=A.power=='mains';bt.className='tile'+(!mains&&A.battery!=null&&A.battery<20?' warn':'');
+ bt.querySelector('small').textContent=mains?'Power':'Battery';bt.querySelector('b').textContent=mains?'Mains':A.battery!=null?A.battery+' %':'–';
+ const li=$('a-light');li.checked=!!A.light;$('a-light-t').textContent=A.light==null?'':A.light?'on':'off';
+ $('a-feed-btn').textContent='Feed '+por(aPor);$('a-feed-btn').disabled=!!A.feeding;
+ $('foot').textContent=[A.serial,'firmware '+(A.firmware||'–'),'Wi-Fi '+(A.rssi!=null?A.rssi+' dBm':'–'),A.timezone].filter(Boolean).join(' · ')}
+
+/* schedule */
+function airDraw(){if(!acfg)return;$('a-ed-btn').hidden=aEditing;$('a-ed-row').hidden=!aEditing;const list=aEditing?aPlans:acfg.plans;
+ $('a-plans').innerHTML=list.map((p,i)=>`<div class="win c1${p.enabled||aEditing?'':' off'}">
+   <label class="sw"><input type="checkbox" ${p.enabled?'checked':''} ${aEditing?`onchange="aPlans[${i}].enabled=this.checked;aDirty=true"`:'disabled'} aria-label="Meal at ${p.time} on"><span></span></label>
+   <span class="t">${p.time}</span><span class="m">${daysTxt(p.days)}${p.chime?'':' · silent'}</span><span class="cc">${por(p.portions)}</span></div>`+
+  (aEditing?`<div class="ed air"><label>Time<input type="time" value="${p.time}" onchange="aPlans[${i}].time=this.value;aDirty=true"></label>
+   <label>Portions<input type="number" inputmode="numeric" min="1" max="10" value="${p.portions}" onchange="aPlans[${i}].portions=Math.max(1,Math.min(10,Math.round(+this.value)||1));aDirty=true"></label>
+   <div class="days full">${DN.map((n,k)=>`<button type="button" class="${p.days.includes(k+1)?'on':''}" onclick="airDay(${i},${k+1})">${n}</button>`).join('')}</div>
+   <label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" ${p.chime?'checked':''} style="width:18px;min-height:0;height:18px" onchange="aPlans[${i}].chime=this.checked;aDirty=true">chime before the meal</label>
+   <button type="button" class="lnk full" style="text-align:left;padding-left:0" onclick="aPlans.splice(${i},1);aDirty=true;airDraw()">Remove this meal</button></div>`:'')).join('')
+  ||'<div class="empty">No meals yet.</div>'}
+function airDay(i,d){const ds=aPlans[i].days;aPlans[i].days=ds.includes(d)?ds.filter(x=>x!=d):[...ds,d].sort();aDirty=true;airDraw()}
+function airAdd(){aPlans.push({time:'12:00',portions:1,days:[1,2,3,4,5,6,7],enabled:true,chime:true});aDirty=true;airDraw()}
+function airEdit(on){aEditing=on;aDirty=false;aPlans=on?acfg.plans.map(p=>({...p,days:[...p.days]})):[];
+ $('a-cfg-msg').textContent=on?`Times are ${acfg.timezone} local. The feeder gets the new schedule right away.`:'';airDraw()}
+async function airLoadCfg(){acfg=await (await fetch('/api/config?dev='+ADEV)).json();if(!aEditing)airDraw();renderAir()}
+async function airSave(){const plans=aPlans.map(p=>({id:p.id,time:p.time,portions:p.portions,days:p.days,enabled:p.enabled,chime:p.chime}));
+ try{await j('/api/config?dev='+ADEV,POST({plans,rev:acfg.rev}));aEditing=false;aDirty=false;await airLoadCfg();$('a-cfg-msg').textContent='Saved ✓ · sent to the feeder';toast('Saved')}
+ catch(e){$('a-cfg-msg').innerHTML='⚠️ '+e.message+' <a href="#" onclick="airEdit(false);airLoadCfg();return false">Reload</a>'}}
+async function airCheckCfg(){if(VIEW!='air'||document.hidden||!acfg)return;try{const c=await (await fetch('/api/config?dev='+ADEV)).json();if(c.rev===acfg.rev)return;
+ if(!aEditing||!aDirty){aEditing=false;acfg=c;airDraw();renderAir();$('a-cfg-msg').textContent=''}
+ else $('a-cfg-msg').innerHTML='⚠️ The schedule was changed elsewhere. <a href="#" onclick="airEdit(false);airLoadCfg();return false">Reload</a> (your unsaved edits are lost)'}catch(e){}}
+document.addEventListener('visibilitychange',airCheckCfg);window.addEventListener('focus',airCheckCfg);setInterval(airCheckCfg,30000);
+
+/* feed now + light */
+function airPors(){$('a-pors').innerHTML=[1,2,3,4].map(n=>`<button class="btn sm${n==aPor?' sel':''}" onclick="airSetPor(${n})">${n}</button>`).join('')+
+ `<input type="number" inputmode="numeric" min="1" max="10" style="width:84px;min-height:38px" aria-label="Portions" value="${aPor}" onchange="airSetPor(+this.value)">`}
+function airSetPor(n){aPor=Math.max(1,Math.min(10,Math.round(n)||1));localStorage.setItem('airPor',aPor);airPors();renderAir()}
+async function airFeed(){try{await j('/api/control?dev='+ADEV,POST({action:'feed',portions:aPor}));toast('Feeding '+por(aPor));$('a-man-msg').textContent='';setTimeout(airPoll,1500)}
+ catch(e){toast(e.message);$('a-man-msg').textContent=e.message}}
+async function airLight(el){try{await j('/api/control?dev='+ADEV,POST({action:'light',on:el.checked}));toast('Light '+(el.checked?'on':'off'));setTimeout(airPoll,2500)}
+ catch(e){toast(e.message);el.checked=!el.checked}}
+async function airPoll(){try{A=await (await fetch('/api/status?dev='+ADEV)).json();renderAir()}catch(e){const on=$('c-online');on.className='st bad';on.innerHTML='<i></i>server unreachable'}}
+
+/* ── device switcher: the title "Polar · Air", the URL hash keeps the choice ── */
+let DEVS=[],VIEW='polar',PDEV='polar',ADEV=null;
+const EVF={polar:[['','All events'],['lid_open,lid_close,thaw','Feeding'],['pet_near,pet_left,ir_beam,cam_cat,cam_cat_gone','Presence'],['cmd_open,cmd_close,cmd_rotate,cmd_bell,cmd_resume,open_skipped,open_blocked','Manual'],['plans_pushed,plans_deferred,plans_unacked,config_changed','Plans'],['event_code,offline,online,device_error,device_start,zero_state','Device']],
+ air:[['','All events'],['feed,feed_short,cmd_feed','Feeding'],['food_low,food_ok,power,battery_low','Food & power'],['plans_pushed,plans_acked,plans_unacked,config_changed,dst_shift,dst_skip,dst_missed','Schedule'],['online,offline,device_start,device_event,device_reject,cmd_light','Device']]};
+Object.assign(LABEL,{feed:'🥣 fed',feed_short:'⚠️ fed less',cmd_feed:'👆 feed',food_low:'⚠️ food low',food_ok:'✅ food refilled',power:'🔌 power',battery_low:'🪫 battery low',
+ plans_acked:'✅ plans confirmed',dst_shift:'🕑 clock change',dst_skip:'⏭ meal skipped',dst_missed:'⚠️ meal lost',device_event:'❓ new event',device_reject:'⛔ rejected',cmd_light:'💡 light'});
+function viewDev(){return VIEW=='air'?ADEV:PDEV}
+function setView(){const want=location.hash.slice(1),d=DEVS.find(x=>x.id==want)||DEVS.find(x=>x.type=='polar')||DEVS[0];
+ VIEW=d&&d.type=='air'?'air':'polar';if(d){if(VIEW=='air')ADEV=d.id;else PDEV=d.id}
+ $('v-polar').hidden=VIEW!='polar';$('v-air').hidden=VIEW!='air';
+ $('devnav').innerHTML=DEVS.length<2?(d?d.name:'polard'):DEVS.map(x=>`<a href="#${x.id}" class="${x.id==viewDev()?'on':''}">${x.name}</a>`).join('<i>·</i>');
+ document.title=(d?d.name+' · ':'')+'polard';
+ const keep=$('evf').value;$('evf').innerHTML=EVF[VIEW].map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$('evf').value=EVF[VIEW].some(o=>o[0]==keep)?keep:'';
+ const on=$('c-online');on.className='st';on.innerHTML='<i></i>…';$('c-temp').textContent='–';$('foot').textContent='';
+ if(VIEW=='air')airLoadCfg().then(airPoll);else{loadCfg().then(poll);loadVisits()}
+ loadEvents()}
+window.addEventListener('hashchange',setView);
+async function init(){try{DEVS=await (await fetch('/api/devices')).json()}catch(e){DEVS=[]}
+ const p=DEVS.find(d=>d.type=='polar'),a=DEVS.find(d=>d.type=='air');if(p)PDEV=p.id;if(a)ADEV=a.id;
+ drawDurs();airPors();setView()}
+init();
+setInterval(()=>VIEW=='air'?airPoll():poll(),2000);setInterval(()=>{if(VIEW=='polar')loadVisits()},20000);setInterval(()=>{if($('evlive').checked)loadEvents()},8000);
 </script></body></html>

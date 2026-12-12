@@ -1,0 +1,31 @@
+[Unit]
+Description=MQTT relay for snooping the PETLIBRO Air (logs traffic, keeps it on the Petlibro cloud)
+After=network-online.target
+Wants=network-online.target
+
+# Install (as root):
+#   install -D -m 644 tools/mqtt_relay.py /opt/polard-relay/mqtt_relay.py
+#   install -m 644 systemd/polard-air-relay.service /etc/systemd/system/
+#   systemctl edit polard-air-relay   ->  [Service] Environment=UPSTREAM_HOST=<the Air's real broker IP>
+#   systemctl daemon-reload && systemctl enable --now polard-air-relay
+# Log: /var/lib/polard-air/traffic.jsonl, login: /var/lib/polard-air/credentials.json (private!)
+
+[Service]
+DynamicUser=yes
+StateDirectory=polard-air
+StateDirectoryMode=0700
+Environment=DATA_DIR=/var/lib/polard-air
+Environment=LISTEN_PORT=1884
+Environment=UPSTREAM_PORT=1883
+# Block firmware updates only. Plan changes from the app must still reach the Air.
+Environment=DROP_WORDS=OTA,UPGRADE,FIRMWARE
+ExecStart=/usr/bin/python3 -u /opt/polard-relay/mqtt_relay.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

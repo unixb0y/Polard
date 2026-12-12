@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys polard.py / webui.html / protocol.py to /opt/polard: checks the Python files parse,
+# Deploys polard.py / webui.html / protocol.py / devices/*.py to /opt/polard: checks the Python files parse,
 # keeps a backup of what it replaces, restarts polard and shows the first log lines.
 #   sudo ~/polard-deploy.sh                  from your home folder (files are removed after deploying)
 #   sudo ~/polard-deploy.sh ~/polard/daemon  from a repo copy (files stay)
@@ -13,7 +13,7 @@ DEST=/opt/polard
 BACKUP="$DEST/backup/$(date +%Y%m%d-%H%M%S)"
 
 files=()
-for f in polard.py webui.html protocol.py; do
+for f in polard.py webui.html protocol.py $(cd "$SRC" && ls devices/*.py 2>/dev/null); do
   [ -f "$SRC/$f" ] && files+=("$f")
 done
 if [ ${#files[@]} -eq 0 ]; then
@@ -31,8 +31,8 @@ done
 
 mkdir -p "$BACKUP"
 for f in "${files[@]}"; do
-  [ -f "$DEST/$f" ] && cp -p "$DEST/$f" "$BACKUP/"
-  install -m 0644 "$SRC/$f" "$DEST/$f"
+  if [ -f "$DEST/$f" ]; then mkdir -p "$BACKUP/$(dirname "$f")"; cp -p "$DEST/$f" "$BACKUP/$f"; fi
+  install -D -m 0644 "$SRC/$f" "$DEST/$f"
   [ "$CLEANUP" = yes ] && rm -f "$SRC/$f"
   echo "deployed $f"
 done
@@ -45,7 +45,7 @@ if systemctl is-active --quiet polard; then
 else
   echo "polard did NOT start - last log lines:"
   journalctl -u polard -n 30 --no-pager
-  echo "to roll back:  sudo cp $BACKUP/* $DEST/ && sudo systemctl restart polard"
+  echo "to roll back:  sudo cp -r $BACKUP/. $DEST/ && sudo systemctl restart polard"
   exit 1
 fi
 journalctl -u polard --since "-10s" --no-pager | grep -E "INFO|WARNING|ERROR" | tail -8
