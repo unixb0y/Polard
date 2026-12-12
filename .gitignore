@@ -22,3 +22,7 @@ __pycache__/
 build/
 sdkconfig.old
 managed_components/
+
+# Camera firmware: local secrets and generated config
+camera/main/site_config.h
+camera/sdkconfig

@@ -160,6 +160,8 @@ scripts/capture-credentials.sh   run the relay to capture the device login
 scripts/add-logins.sh            add the device + daemon logins to Mosquitto
 systemd/polard.service
 mosquitto/polard.conf       listener drop-in -> /etc/mosquitto/conf.d/
+mosquitto/polard.acl        per-login topic rules, installed by scripts/install-acl.sh
+camera/                    cat detection camera firmware (ESP-IDF), see camera/README.md
 daemon/polard.py           the local-cloud daemon (MQTT glue + scheduler + web)
 daemon/protocol.py         vendored verbatim from sweidinger/ha-polar-local (MIT)
 daemon/webui.html          the web UI

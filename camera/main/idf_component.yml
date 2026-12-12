@@ -1,0 +1,13 @@
+dependencies:
+  idf: ">=5.4"
+  espressif/esp32-camera: "^2.2.0"
+  espressif/cat_detect: "~0.3.2"
+  # ESP-IDF 6 moved these out of the framework into the component registry.
+  espressif/mqtt:
+    version: "^1.1.0"
+    rules:
+      - if: "idf_version >=6.0"
+  espressif/cjson:
+    version: "^1.7.19"
+    rules:
+      - if: "idf_version >=6.0"

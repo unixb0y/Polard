@@ -394,9 +394,16 @@ class Polar:
                 self._on_pet_leave()
 
     def _on_cam(self, msg):
-        """The camera board will publish cat presence here later (NEAR/LEAVE or {cat:true})."""
+        """Cat presence from the camera (camera/): NEAR / LEAVE, retained; its Last Will is LEAVE.
+        Also accepts a JSON object with a boolean "cat"."""
         raw = msg.payload.decode("utf-8", "replace").strip()
-        cat = raw.upper() in ("NEAR", "CAT", "1", "TRUE") or '"cat": true' in raw.lower()
+        if raw.startswith("{"):
+            try:
+                cat = json.loads(raw).get("cat") is True
+            except (ValueError, AttributeError):
+                cat = False
+        else:
+            cat = raw.upper() in ("NEAR", "CAT", "1", "TRUE")
         with self.lock:
             if cat != self.state["cam_cat"]:
                 self.log_event("cam_cat" if cat else "cam_cat_gone", source="camera")

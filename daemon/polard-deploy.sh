@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Deploys polard.py / webui.html / protocol.py from your home folder to /opt/polard:
-# checks the Python files parse, keeps a backup of what it replaces, restarts polard and
-# shows the first log lines. Usage:  sudo ~/polard-deploy.sh
+# Deploys polard.py / webui.html / protocol.py to /opt/polard: checks the Python files parse,
+# keeps a backup of what it replaces, restarts polard and shows the first log lines.
+#   sudo ~/polard-deploy.sh                  from your home folder (files are removed after deploying)
+#   sudo ~/polard-deploy.sh ~/polard/daemon  from a repo copy (files stay)
 set -euo pipefail
 
-SRC="${SUDO_USER:+$(getent passwd "$SUDO_USER" | cut -d: -f6)}"
-SRC="${SRC:-$HOME}"
+HOME_DIR="${SUDO_USER:+$(getent passwd "$SUDO_USER" | cut -d: -f6)}"
+HOME_DIR="${HOME_DIR:-$HOME}"
+SRC="$(cd "${1:-$HOME_DIR}" && pwd)"
+CLEANUP=no; [ "$SRC" = "$HOME_DIR" ] && CLEANUP=yes
 DEST=/opt/polard
 BACKUP="$DEST/backup/$(date +%Y%m%d-%H%M%S)"
 
@@ -30,7 +33,7 @@ mkdir -p "$BACKUP"
 for f in "${files[@]}"; do
   [ -f "$DEST/$f" ] && cp -p "$DEST/$f" "$BACKUP/"
   install -m 0644 "$SRC/$f" "$DEST/$f"
-  rm -f "$SRC/$f"
+  [ "$CLEANUP" = yes ] && rm -f "$SRC/$f"
   echo "deployed $f"
 done
 echo "backup of the old files: $BACKUP"

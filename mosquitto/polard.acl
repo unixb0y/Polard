@@ -1,0 +1,22 @@
+# Mosquitto ACL for polard: each login may only use its own topics.
+# Installed as /etc/mosquitto/polard.acl by scripts/install-acl.sh, which fills in FEEDER_USER
+# (the Polar's own MQTT username). A login that isn't listed here can't read or write anything.
+#
+# Feeder topics: dl/PLAF109/<serial>/device/<kind>/post  device -> cloud (polard)
+#                dl/PLAF109/<serial>/device/<kind>/sub   cloud (polard) -> device
+
+# The Polar: sends its reports, receives commands.
+user FEEDER_USER
+topic write dl/PLAF109/+/device/+/post
+topic read  dl/PLAF109/+/device/+/sub
+topic read  dl/PLAF109/device/broadcast/sub
+
+# polard: reads the feeder's reports and the camera, sends commands.
+user polard
+topic read  dl/PLAF109/+/device/+/post
+topic write dl/PLAF109/+/device/+/sub
+topic read  polar/cam/#
+
+# Cat camera: only its own topics (presence, state, and its Last Will on presence).
+user polarcam
+topic write polar/cam/#
