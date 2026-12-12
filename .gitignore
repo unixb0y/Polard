@@ -1,0 +1,24 @@
+# Device secrets and captures: never commit (see CLAUDE.md hard rules)
+credentials*.json
+*.jsonl
+traffic*
+data/config.json
+data/state.json
+*.pem
+*.key
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# ESP-IDF builds (camera firmware, later)
+build/
+sdkconfig.old
+managed_components/

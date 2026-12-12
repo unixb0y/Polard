@@ -1,0 +1,36 @@
+{
+  "serial": "AF109XXXXXXXXXXXX",
+  "timezone": "Europe/Berlin",
+  "mqtt_host": "127.0.0.1",
+  "mqtt_port": 1883,
+  "mqtt_user": "polard",
+  "mqtt_pass": "CHANGE-ME-daemon-broker-password",
+  "web_host": "127.0.0.1",
+  "web_port": 8080,
+  "web_password": "",
+  "default_duration": 45,
+  "ir_timeout": 2,
+  "windows": [
+    {
+      "enabled": true,
+      "start": "07:00",
+      "cup": 1,
+      "duration": 45,
+      "mode": "scheduled"
+    },
+    {
+      "enabled": true,
+      "start": "13:00",
+      "cup": 2,
+      "duration": 45,
+      "mode": "scheduled"
+    },
+    {
+      "enabled": true,
+      "start": "19:00",
+      "cup": 3,
+      "duration": 45,
+      "mode": "on_cat"
+    }
+  ]
+}

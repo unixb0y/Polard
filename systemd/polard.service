@@ -1,0 +1,28 @@
+[Unit]
+Description=polard - local cloud for PETLIBRO feeders
+After=network-online.target mosquitto.service
+Wants=network-online.target
+Requires=mosquitto.service
+
+[Service]
+User=polard
+Group=polard
+ExecStart=/opt/polard/venv/bin/python -u /opt/polard/polard.py
+Environment=POLARD_CONFIG=/var/lib/polard/config.json
+Environment=POLARD_STATE=/var/lib/polard/state.json
+Environment=POLARD_EVENTS=/var/lib/polard/events.jsonl
+Environment=MQTT_HOST=127.0.0.1
+Environment=MQTT_PORT=1883
+Environment=WEB_HOST=127.0.0.1
+Environment=WEB_PORT=8080
+Restart=always
+RestartSec=3
+# hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/polard
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
