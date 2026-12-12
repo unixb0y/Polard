@@ -38,32 +38,17 @@ GLOBAL_DEFAULTS = {
     "web_password": "",          # if set, the web UI requires it (HTTP Basic, any username)
     "devices": [],
 }
-GLOBAL_KEYS = tuple(k for k in GLOBAL_DEFAULTS if k != "devices")
 
 CONFIG_PATH = os.environ.get("POLARD_CONFIG", "/data/config.json")
-STATE_PATH = os.environ.get("POLARD_STATE", "/data/state.json")   # state-<device>.json next to it
+STATE_DIR = os.environ.get("POLARD_STATE_DIR") or os.path.dirname(CONFIG_PATH)   # state-<device>.json
 EVENTS_PATH = os.environ.get("POLARD_EVENTS", "/data/events.jsonl")
 
 
-def migrate_config(raw: dict) -> tuple[dict, bool]:
-    """Turn the single-Polar config (flat keys, 'serial' at the top) into the devices list.
-    Returns (config, changed). Every non-global key of the old file belongs to the Polar."""
-    if "devices" in raw:
-        return raw, False
-    cfg = {k: raw[k] for k in GLOBAL_KEYS if k in raw}
-    polar = {"id": "polar", "type": "polar"}
-    polar.update({k: v for k, v in raw.items() if k not in GLOBAL_KEYS})
-    cfg["devices"] = [polar] if polar.get("serial") else []
-    return cfg, True
-
-
 class EventLog:
-    """events.jsonl, one JSON object per line, each with "dev" (the device id).
-    Lines from before multi-device support have no "dev": they belong to ``legacy_dev``."""
+    """events.jsonl, one JSON object per line, each with "dev" (the device id)."""
 
-    def __init__(self, path, legacy_dev="polar"):
+    def __init__(self, path):
         self.path = path
-        self.legacy_dev = legacy_dev
         self.lock = threading.Lock()
 
     def log(self, dev, etype, **data):
@@ -85,7 +70,7 @@ class EventLog:
                 r = json.loads(line)
             except ValueError:
                 continue
-            if dev and r.get("dev", self.legacy_dev) != dev:
+            if dev and r.get("dev") != dev:
                 continue
             if types and r.get("type") not in types:
                 continue
@@ -98,12 +83,11 @@ class EventLog:
 class Hub:
     """Config, the one MQTT connection, the event log, and the devices."""
 
-    def __init__(self, cfg, config_path=CONFIG_PATH, state_path=STATE_PATH, events_path=EVENTS_PATH,
+    def __init__(self, cfg, config_path=CONFIG_PATH, state_dir=STATE_DIR, events_path=EVENTS_PATH,
                  client=None):
         self.cfg = cfg
         self.config_path = config_path
-        self.state_dir = os.path.dirname(state_path) or "."
-        self.legacy_state_path = state_path
+        self.state_dir = state_dir or "."
         self.tz = ZoneInfo(cfg["timezone"])
         self.cfg_lock = threading.Lock()
         self.events = EventLog(events_path)
@@ -132,10 +116,7 @@ class Hub:
         return os.path.join(self.state_dir, f"state-{dev_id}.json")
 
     def load_state(self, dev_id):
-        path = self.state_path(dev_id)
-        if not os.path.exists(path) and dev_id == "polar" and os.path.exists(self.legacy_state_path):
-            path = self.legacy_state_path          # state.json from the single-Polar version
-        return load_json(path, {})
+        return load_json(self.state_path(dev_id), {})
 
     def save_config(self):
         with self.cfg_lock:
@@ -319,18 +300,12 @@ def make_handler(hub):
 
 
 def load_config():
-    raw = load_json(CONFIG_PATH, {})
-    cfg, migrated = migrate_config(raw)
-    if migrated and raw:
-        save_json(CONFIG_PATH + ".pre-devices", raw)     # the old file, just in case
-        LOG.info("config.json converted to the devices format (old file: %s.pre-devices)", CONFIG_PATH)
+    cfg = load_json(CONFIG_PATH, {})
     for k, v in GLOBAL_DEFAULTS.items():
         cfg.setdefault(k, json.loads(json.dumps(v)))
     for k in ("MQTT_HOST", "MQTT_PORT", "MQTT_USER", "MQTT_PASS", "WEB_PASSWORD", "WEB_HOST", "WEB_PORT"):
         if os.environ.get(k):
             cfg[k.lower()] = os.environ[k]
-    if os.environ.get("SERIAL") and not cfg["devices"]:
-        cfg["devices"] = [{"id": "polar", "type": "polar", "serial": os.environ["SERIAL"]}]
     if not cfg["devices"]:
         raise SystemExit("no devices in config.json (add one with id, type and serial)")
     for d in cfg["devices"]:
@@ -344,7 +319,7 @@ def main():
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     cfg = load_config()
     hub = Hub(cfg)
-    hub.save_config()             # writes defaults and the converted format
+    hub.save_config()             # writes missing defaults into config.json
     hub.start()
     server = ThreadingHTTPServer((cfg["web_host"], int(cfg["web_port"])), make_handler(hub))
     LOG.info("web UI on http://%s:%s  (tz %s, devices: %s)", cfg["web_host"], cfg["web_port"], cfg["timezone"],

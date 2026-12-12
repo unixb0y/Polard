@@ -34,7 +34,7 @@ chown -R polard:polard "$PREFIX"
 echo "==> config"
 if [ ! -f "$DATADIR/config.json" ]; then
   install -o polard -g polard -m 600 "$SRC/data/config.example.json" "$DATADIR/config.json"
-  echo "    wrote $DATADIR/config.json (EDIT IT: serial, timezone, mqtt_pass, windows)"
+  echo "    wrote $DATADIR/config.json (EDIT IT: mqtt_pass, timezone, and one entry per feeder in 'devices')"
 else
   echo "    kept existing $DATADIR/config.json"
 fi
@@ -74,7 +74,8 @@ Installed. Next:
   1. Capture the feeder's MQTT login (if not done):   scripts/capture-credentials.sh
   2. Add the broker logins (device + daemon):         sudo scripts/add-logins.sh <device-user> <device-pass> <daemon-pass>
   3. Edit the config:                                 sudoedit $DATADIR/config.json
-       set 'serial' (= client_id), 'timezone', 'mqtt_pass' (the daemon password from step 2), 'windows'
+       set 'mqtt_pass' (the daemon password from step 2), 'timezone', and per feeder in 'devices':
+       'serial' (= client_id from its credentials.json); remove the example feeder you don't have
   4. Start it:                                         sudo systemctl start polard
        logs:                                           journalctl -u polard -f
   5. Firewall port 1883 to your home IP, block the Polar's internet (see README step 6).

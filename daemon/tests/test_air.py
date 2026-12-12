@@ -131,7 +131,7 @@ class AirFlowTest(unittest.TestCase):
                "devices": [{"id": "polar", "type": "polar", "serial": SN_POLAR},
                            {"id": "air", "type": "air", "serial": SN_AIR, "plans": json.loads(json.dumps(DAVE))}]}
         self.hub = polard.Hub(cfg, client=self.client, config_path=os.path.join(d, "config.json"),
-                              state_path=os.path.join(d, "state.json"), events_path=os.path.join(d, "events.jsonl"))
+                              state_dir=d, events_path=os.path.join(d, "events.jsonl"))
         self.air = self.hub.devices["air"]
 
     def tearDown(self):

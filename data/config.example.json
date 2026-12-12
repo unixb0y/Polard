@@ -1,36 +1,35 @@
 {
-  "serial": "AF109XXXXXXXXXXXX",
-  "timezone": "Europe/Berlin",
   "mqtt_host": "127.0.0.1",
   "mqtt_port": 1883,
   "mqtt_user": "polard",
   "mqtt_pass": "CHANGE-ME-daemon-broker-password",
+  "timezone": "Europe/Berlin",
   "web_host": "127.0.0.1",
   "web_port": 8080,
   "web_password": "",
-  "default_duration": 45,
-  "ir_timeout": 2,
-  "windows": [
+  "devices": [
     {
-      "enabled": true,
-      "start": "07:00",
-      "cup": 1,
-      "duration": 45,
-      "mode": "scheduled"
+      "id": "polar",
+      "type": "polar",
+      "name": "Polar",
+      "serial": "AF05XXXXXXXXXXXXXXXX",
+      "default_duration": 45,
+      "cam_presence_topic": "polar/cam/presence",
+      "windows": [
+        {"enabled": true, "start": "07:00", "cup": 1, "duration": 45, "mode": "scheduled"},
+        {"enabled": true, "start": "13:00", "cup": 2, "duration": 45, "mode": "scheduled"},
+        {"enabled": true, "start": "19:00", "cup": 3, "duration": 45, "mode": "meal"}
+      ]
     },
     {
-      "enabled": true,
-      "start": "13:00",
-      "cup": 2,
-      "duration": 45,
-      "mode": "scheduled"
-    },
-    {
-      "enabled": true,
-      "start": "19:00",
-      "cup": 3,
-      "duration": 45,
-      "mode": "on_cat"
+      "id": "air",
+      "type": "air",
+      "name": "Air",
+      "serial": "AF04XXXXXXXXXXXXXXXX",
+      "plans": [
+        {"id": 90000001, "time": "08:00", "portions": 1, "days": [1, 2, 3, 4, 5, 6, 7], "enabled": true, "chime": true},
+        {"id": 90000002, "time": "18:00", "portions": 1, "days": [1, 2, 3, 4, 5, 6, 7], "enabled": true, "chime": true}
+      ]
     }
   ]
 }

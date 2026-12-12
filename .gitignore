@@ -3,7 +3,7 @@ credentials*.json
 *.jsonl
 traffic*
 data/config.json
-data/state.json
+data/state-*.json
 *.pem
 *.key
 .env

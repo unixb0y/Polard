@@ -41,23 +41,19 @@ protocol is vendored from `sweidinger/ha-polar-local` (MIT); the Air's is docume
 ## Step 1 — Capture each feeder's MQTT login (one time per feeder)
 
 Every feeder logs in with its own username/password, only visible when it connects.
-`tools/mqtt_relay.py` forwards to the real PetLibro broker (so the feeder keeps working, firmware
-updates are blocked) and writes the login to `credentials.json`; it also logs all traffic to
-`traffic.jsonl`, which is how a new model's protocol gets learned. Keep both files private.
+`tools/mqtt_relay.py` forwards to the real PetLibro broker (so the feeder keeps working) and
+writes the login to `credentials.json`. Run it on your Mac/NAS on the same LAN:
 
-- **Quick, on your Mac/NAS on the same LAN:**
-  ```zsh
-  dig +short mqtt.us.petlibro.com          # the REAL broker IP, before you redirect anything
-  mkdir -p capture
-  UPSTREAM_HOST=<broker IP> DATA_DIR="$PWD/capture" python3 tools/mqtt_relay.py
-  ```
-  (`scripts/capture-credentials.sh` wraps this.) Redirect the feeder to this host, power‑cycle
-  it, and after a few seconds `capture/credentials.json` has `client_id` (= serial), `username`,
-  `password`. Ctrl‑C, undo the redirect.
-- **For days, on the server:** `systemd/polard-air-relay.service` runs the same relay on port 1884
-  (install steps in the file's header); point the feeder's 1883 traffic at server:1884.
+```zsh
+dig +short mqtt.us.petlibro.com          # the REAL broker IP, before you redirect anything
+mkdir -p capture
+UPSTREAM_HOST=<broker IP> DATA_DIR="$PWD/capture" python3 tools/mqtt_relay.py
+```
 
-The relay is pure standard‑library Python — no Docker or pip needed.
+(`scripts/capture-credentials.sh` wraps this.) Redirect the feeder to this host, power‑cycle it,
+and after a few seconds `capture/credentials.json` has `client_id` (= serial), `username`,
+`password`. Ctrl‑C, undo the redirect, and keep the file private. The relay is pure
+standard‑library Python — no Docker or pip needed.
 
 ## Step 2 — Install on the server
 
@@ -105,9 +101,8 @@ One file for everything. Shared settings at the top, one entry per feeder in `de
 
 - `serial` = `client_id` from that feeder's `credentials.json`.
 - Feeding windows (Polar) and meals (Air) are easiest to set in the web UI afterwards.
-- `data/config.example.json` (copied here by `install.sh`) still has the older single‑Polar
-  layout (flat keys, `serial` at the top). polard converts such a file to the `devices` format on
-  its first start and keeps the original as `config.json.pre-devices`.
+- `install.sh` copies `data/config.example.json` here: one Polar and one Air with placeholder
+  serials. Remove the entry for a feeder you don't have.
 
 ## Step 5 — Point the feeders at your broker
 
@@ -215,9 +210,8 @@ scripts/add-logins.sh            first feeder + daemon logins
 scripts/add-device-login.sh      another feeder's login, from the relay's credentials.json
 scripts/add-camera-login.sh      the cat camera's login
 scripts/install-acl.sh           per-login topic rules (<login>:<MODEL> …)
-scripts/migrate-from-polar-droplet.sh   one-time rename of an old "polar-droplet" install
 systemd/polard.service           the daemon
-systemd/polard-air-relay.service the relay on port 1884, for snooping a new device
+systemd/polard-air-relay.service the relay as a service, only to learn an unsupported model's protocol
 mosquitto/polard.conf            listener drop-in -> /etc/mosquitto/conf.d/
 mosquitto/polard.acl             ACL template (feeder blocks filled in by install-acl.sh)
 daemon/polard.py                 core: config, MQTT routing, event log, web API
@@ -229,7 +223,7 @@ daemon/webui.html                the web UI
 daemon/polard-deploy.sh          deploy from a folder with backup + status
 daemon/tests/                    unit tests
 docs/API.md, docs/API-air.md     MQTT protocol notes (Polar, Air)
-data/config.example.json         starting config (older single-Polar layout, converted on start)
+data/config.example.json         starting config (copied by install.sh)
 camera/                          cat detection camera firmware (ESP-IDF), see camera/README.md
 tools/mqtt_relay.py              capture relay (from sweidinger/ha-polar-local)
 ```
