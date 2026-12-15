@@ -75,7 +75,7 @@ sudo scripts/install-acl.sh <polar-username>:PLAF109 <air-username>:PLAF108
 
 `add-logins.sh` sets the first feeder's login and the daemon's (`polard`). `install-acl.sh` limits
 every login to its own topics (a feeder only to its model's `dl/<MODEL>/…`, the camera only to
-`polar/cam/#`); it reloads Mosquitto, so connected feeders stay connected. A login that isn't in
+`polar/cam/#` plus polard's live-view command); it reloads Mosquitto, so connected feeders stay connected. A login that isn't in
 the ACL gets no access.
 
 ## Step 4 — Configure and start
@@ -162,6 +162,25 @@ Presence comes from the feeder's bowl IR sensor (lid open only) and, if you have
 camera in [camera/](camera/README.md), which publishes `NEAR` / `LEAVE` on `cam_presence_topic`
 (default `polar/cam/presence`) — also with the lid closed.
 
+**Cat camera pictures** — with the camera connected over TLS (`mqtts://`, port 8883), the Polar
+view gets a **Camera** card: the latest photo, a **live view** (about one frame per second while
+the card is watching, stopped after 5 minutes), and **Cat photos**, a gallery by day and visit.
+The camera sends a photo when the cat arrives and then every `photo_every_s` seconds while it
+stays (at most `photo_max` per visit; both are set on the camera's web page). polard keeps them in
+`/var/lib/polard/photos/<date>/` and deletes days older than `camera.keep_days` (default 30).
+Live frames are only kept in memory. Over plain `mqtt://` the camera sends no pictures at all.
+Turn the camera part off with `"camera": {"topic_prefix": ""}`.
+
+TLS for the broker reuses the certificate Caddy already has for the web UI's domain:
+
+```bash
+sudo bash scripts/install-mqtt-tls.sh polar.example.com
+```
+
+It adds a listener on 8883 (the feeders stay on 1883), copies the certificate, and checks it
+daily, restarting Mosquitto after a renewal. Open 8883/tcp in your hoster's firewall too, only
+from your home IP.
+
 **Air** — weekly meals: time, portions (1–10), weekdays, chime. polard keeps them in local time
 and sends them in UTC, as the feeder expects. The firmware doesn't move plans when daylight
 saving time starts or ends, so polard re‑sends them with the new offset; when the clocks go back
@@ -210,14 +229,19 @@ scripts/add-logins.sh            first feeder + daemon logins
 scripts/add-device-login.sh      another feeder's login, from the relay's credentials.json
 scripts/add-camera-login.sh      the cat camera's login
 scripts/install-acl.sh           per-login topic rules (<login>:<MODEL> …)
+scripts/install-mqtt-tls.sh      MQTT over TLS on 8883 with Caddy's certificate (for the camera)
+scripts/mqtt-cert-sync.sh        copies the certificate when it changes (run daily by a timer)
 systemd/polard.service           the daemon
 systemd/polard-air-relay.service the relay as a service, only to learn an unsupported model's protocol
+systemd/polard-mqtt-cert@.*      daily certificate check for the TLS listener
 mosquitto/polard.conf            listener drop-in -> /etc/mosquitto/conf.d/
+mosquitto/polard-tls.conf        TLS listener on 8883 (install-mqtt-tls.sh)
 mosquitto/polard.acl             ACL template (feeder blocks filled in by install-acl.sh)
 daemon/polard.py                 core: config, MQTT routing, event log, web API
 daemon/devices/base.py           what every feeder needs (NTP, heartbeat, state)
 daemon/devices/polar.py          Polar (PLAF109)
 daemon/devices/air.py            Air (PLAF108)
+daemon/camera.py                 the cat camera's photos and live view
 daemon/protocol.py               vendored verbatim from sweidinger/ha-polar-local (MIT)
 daemon/webui.html                the web UI
 daemon/polard-deploy.sh          deploy from a folder with backup + status

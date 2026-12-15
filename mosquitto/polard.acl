@@ -8,12 +8,15 @@
 
 # FEEDERS
 
-# polard: reads the feeders' reports and the camera, sends commands.
+# polard: reads the feeders' reports and the camera, sends commands (feeders, camera live view).
 user polard
 topic read  dl/+/+/device/+/post
 topic write dl/+/+/device/+/sub
 topic read  polar/cam/#
+topic write polar/cam/cmd/#
 
-# Cat camera: only its own topics (presence, state, and its Last Will on presence).
+# Cat camera: only its own topics (presence, state, photos, live frames, its Last Will on presence),
+# and polard's commands to it.
 user polarcam
 topic write polar/cam/#
+topic read  polar/cam/cmd/#

@@ -4,8 +4,11 @@
 #define SITE_WIFI_SSID      "your-ssid"
 #define SITE_WIFI_PASS      "your-wifi-password"
 
-// The camera connects straight to the VPS (port 1883 is open for the home IP).
-#define SITE_MQTT_URI       "mqtt://your-vps-address:1883"
+// The camera connects straight to the VPS. mqtts:// = TLS on port 8883 with the server's Let's Encrypt
+// certificate (scripts/install-mqtt-tls.sh); use the host name the certificate is for, not the IP.
+// Photos and the live view are only sent over mqtts://; with mqtt:// (port 1883, cleartext) the camera
+// sends presence only.
+#define SITE_MQTT_URI       "mqtts://polar.example.com:8883"
 #define SITE_MQTT_USER      "polarcam"
 #define SITE_MQTT_PASS      "camera-broker-password"
 #define SITE_TOPIC_PREFIX   "polar/cam"          // polard listens on <prefix>/presence

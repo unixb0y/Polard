@@ -11,6 +11,7 @@
 #include "light.h"
 #include "net.h"
 #include "nvs_flash.h"
+#include "photos.h"
 #include "settings.h"
 #include "web.h"
 
@@ -44,6 +45,7 @@ extern "C" void app_main(void)
     light_init(bus);
     net_start();
     web_start();
+    photos_start();
     detector_start();
     light_start();
 

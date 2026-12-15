@@ -12,6 +12,7 @@ struct DetStatus {
     float fps;
     uint32_t frames;
     int infer_ms;         // model time of the last frame
+    int night;            // night_boost level in use (0 = day exposure)
 };
 
 bool detector_init();   // camera on the already created shared I2C port, then the model

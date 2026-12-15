@@ -107,6 +107,23 @@ details>.in{margin-top:12px}
 .days button.on{background:var(--c);border-color:var(--c);color:#fff}
 .ed.air{grid-template-columns:1fr 1fr;padding-left:48px}.ed.air .full{grid-column:1/-1}
 .it.miss .box{background:#fdecee}.it.miss .tag{color:var(--red)}
+/* camera */
+.shot{position:relative;margin-top:10px;border-radius:14px;overflow:hidden;background:#1d1a2e;aspect-ratio:4/3;cursor:zoom-in}
+.shot img{display:block;width:100%;height:100%;object-fit:cover}
+.shot .none{position:absolute;inset:0;display:grid;place-items:center;color:#ffffffa0;font-size:13px;text-align:center;padding:16px}
+.shot .cap{position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:600;color:#fff;background:#1d1a2e99;padding:2px 9px;border-radius:99px;backdrop-filter:blur(6px)}
+.shot .lv{position:absolute;right:8px;top:8px;font-size:11px;font-weight:800;letter-spacing:.06em;color:#fff;background:var(--red);padding:2px 8px;border-radius:99px;display:flex;gap:5px;align-items:center}
+.shot .lv i{width:6px;height:6px;border-radius:50%;background:#fff;animation:blink 1.2s infinite}@keyframes blink{50%{opacity:.25}}
+.btn.on{background:var(--red);border-color:var(--red);color:#fff}
+.gdays{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:6px}
+.gdays .btn{flex:none}
+.gv{font-size:12.5px;font-weight:700;color:var(--dim);margin:10px 0 6px}.gv span{font-weight:500;color:var(--faint)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.grid img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--soft);cursor:zoom-in;display:block}
+#lb{position:fixed;inset:0;background:#0d0b16ee;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px}
+#lb img{max-width:100%;max-height:calc(100vh - 90px);border-radius:12px}
+#lb .bar{display:flex;gap:10px;align-items:center;margin-top:10px;color:#fff;font-size:14px}
+#lb .btn{background:#ffffff1a;color:#fff;border-color:#ffffff33;min-width:44px}
 .foot{font-size:11.5px;color:var(--faint);text-align:center;margin-top:16px;overflow-wrap:anywhere}
 #toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none;font-size:14px;max-width:90vw;text-align:center;z-index:9}#toast.show{opacity:1}
 @media(max-width:480px){.evs td.t{white-space:normal;width:74px}}
@@ -120,8 +137,17 @@ details>.in{margin-top:12px}
  <div class="col">
   <section class="card"><div class="hd" style="margin-bottom:6px"><span class="k">Today</span><span class="tstat" id="tstat"></span></div><div id="agenda"><div class="empty">Loading…</div></div></section>
   <details class="card" id="hist"><summary><span class="k">Earlier meals</span></summary><div class="in" id="hist-in"></div></details>
+  <details class="card" id="camgal" hidden ontoggle="if(this.open)camDays()"><summary><span class="k">Cat photos</span><span class="tstat" id="camgal-n" style="margin-left:auto;margin-right:10px"></span></summary><div class="in">
+   <div class="gdays" id="gdays"></div><div id="gphotos"></div>
+  </div></details>
  </div>
  <div class="col">
+  <section class="card" id="cam" hidden><div class="hd"><span class="k">Camera</span><span class="tstat" id="cam-st"></span></div>
+   <div class="shot" onclick="camOpen()"><img id="cam-img" alt="" hidden><div class="none" id="cam-none">No photos yet. The camera sends one when the cat comes to the feeder.</div>
+    <span class="cap" id="cam-cap" hidden></span><span class="lv" id="cam-lv" hidden><i></i>LIVE</span></div>
+   <div class="row" style="margin-top:10px"><button class="btn sm" id="cam-live" style="flex:1" onclick="camLive(!camOn)">Live view</button><button class="btn sm" style="flex:1" onclick="camShowGallery()">All photos</button></div>
+   <div class="msg" id="cam-msg"></div>
+  </section>
   <section class="card"><div class="k">At the opening</div>
    <div class="plate"><div class="pc c1" id="pc1">1<small></small></div><div class="pc c2" id="pc2">2<small></small></div><div class="pc c3" id="pc3">3<small></small></div></div>
   </section>
@@ -178,6 +204,7 @@ details>.in{margin-top:12px}
 </div></details>
 <div class="foot" id="foot"></div>
 </div><div id="toast"></div>
+<div id="lb" hidden onclick="if(event.target==this)lbClose()"><img id="lb-img" alt=""><div class="bar"><button class="btn" onclick="lbStep(-1)" aria-label="Previous">‹</button><span id="lb-cap"></span><button class="btn" onclick="lbStep(1)" aria-label="Next">›</button><button class="btn" onclick="lbClose()" aria-label="Close">✕</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const LABEL={lid_open:'🔓 lid open',lid_close:'🔒 lid closed',thaw:'❄️ thaw',pet_near:'🐾 pet at bowl',pet_left:'🚶 pet left',cam_cat:'🐱 cat (cam)',cam_cat_gone:'👋 cat gone (cam)',cmd_open:'👆 open',cmd_close:'👆 close',cmd_rotate:'👆 rotate',cmd_bell:'🔔 bell',plans_pushed:'📋 plans',config_changed:'⚙️ settings',event_code:'ℹ️ code',device_start:'🔌 device start',ir_beam:'📡 IR beam',open_skipped:'✋ open skipped',open_blocked:'⛔ open blocked',cmd_resume:'🛠 reset error',device_error:'⚠️ device error',plans_deferred:'⏸ plans deferred',plans_unacked:'⚠️ plans not confirmed',online:'🟢 online',offline:'🔴 offline'};
@@ -363,6 +390,64 @@ async function airLight(el){try{await j('/api/control?dev='+ADEV,POST({action:'l
  catch(e){toast(e.message);el.checked=!el.checked}}
 async function airPoll(){try{A=await (await fetch('/api/status?dev='+ADEV)).json();renderAir()}catch(e){const on=$('c-online');on.className='st bad';on.innerHTML='<i></i>server unreachable'}}
 
+/* ── camera: latest photo, live view (frames via polard, ~1/s), gallery by day and visit ── */
+let CAM=null,camOn=false,camT0=0,camTimer=null,camLast=0,camBusy=false,camReq=0,camDay=null,camGal=[],camGalKey='',lbList=[],lbI=0;
+const camSrc=n=>'/api/cam/photo/'+n;
+function ago(t){const s=Date.now()/1000-t;return s<90?'just now':s<86400?left(s)+' ago':''}
+function dayName(d){const now=new Date(),y=new Date(now);y.setDate(y.getDate()-1);
+ return d==ymd(now)?'Today':d==ymd(y)?'Yesterday':new Date(d+'T12:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}
+async function camPoll(){if(VIEW!='polar')return;let r;try{r=await fetch('/api/cam')}catch(e){return}
+ if(!r.ok){$('cam').hidden=true;$('camgal').hidden=true;return}
+ CAM=await r.json();$('cam').hidden=false;
+ $('cam-st').textContent=CAM.online?(CAM.ir?'online · night':'online'):'offline';
+ const n=CAM.days.reduce((a,d)=>a+d.count,0);$('camgal').hidden=!n;
+ $('camgal-n').textContent=n?`${n} in ${CAM.days.length} day${CAM.days.length==1?'':'s'}`:'';
+ if(!camOn)camShowLatest();
+ if($('camgal').open)camDays(true)}
+function camImg(src){const img=$('cam-img');if(img._u&&img._u!=src){URL.revokeObjectURL(img._u);img._u=null}
+ if(img.dataset.src!=src){img.src=src;img.dataset.src=src}img.hidden=false;$('cam-none').hidden=true}
+function camShowLatest(){const l=CAM&&CAM.latest;$('cam-lv').hidden=true;$('cam-cap').hidden=!l;
+ if(!l){$('cam-img').hidden=true;$('cam-none').hidden=false;return}
+ camImg(camSrc(l.name));const d=new Date(l.t*1000),a=ago(l.t);
+ $('cam-cap').textContent=(ymd(d)==ymd(new Date())?'':dayName(ymd(d))+' ')+hm(d)+(a?' · '+a:'')}
+function camLive(on){camOn=on;clearInterval(camTimer);const b=$('cam-live');b.classList.toggle('on',on);b.textContent=on?'Stop live':'Live view';$('cam-msg').textContent='';
+ if(!on){camShowLatest();return}
+ camT0=Date.now();camLast=0;camReq=0;camTick();camTimer=setInterval(camTick,1000)}
+async function camTick(){const now=Date.now();
+ if(document.hidden||VIEW!='polar'){camLive(false);return}
+ if(now-camT0>5*60e3){camLive(false);$('cam-msg').textContent='Live view stopped after 5 minutes.';return}
+ if(now-camReq>30e3){camReq=now;fetch('/api/cam/live',{method:'POST'}).catch(()=>{})}
+ if(camBusy)return;camBusy=true;
+ try{const r=await fetch('/api/cam/frame.jpg');
+  if(r.ok&&camOn){const u=URL.createObjectURL(await r.blob());camImg(u);$('cam-img')._u=u;camLast=Date.now();
+   $('cam-lv').hidden=false;$('cam-cap').hidden=true;$('cam-msg').textContent=''}
+  else if(camOn&&Date.now()-Math.max(camT0,camLast)>8000)$('cam-msg').textContent=CAM&&!CAM.online?'The camera is offline.':'Waiting for the camera…'}
+ catch(e){}finally{camBusy=false}}
+async function camDays(refresh){if(!CAM)return;const key=JSON.stringify(CAM.days);if(refresh&&key==camGalKey)return;camGalKey=key;
+ if(!camDay||!CAM.days.some(d=>d.date==camDay))camDay=CAM.days.length?CAM.days[0].date:null;
+ $('gdays').innerHTML=CAM.days.map(d=>`<button class="btn sm${d.date==camDay?' sel':''}" onclick="camPick('${d.date}')">${dayName(d.date)} <span class="dim">${d.count}</span></button>`).join('');
+ if(camDay)await camPhotos()}
+function camPick(d){camDay=d;camGalKey='';camDays()}
+async function camPhotos(){camGal=(await (await fetch('/api/cam/photos?date='+camDay)).json()).photos||[];
+ // one visit = photos less than 2 minutes apart; newest visit first
+ const groups=[];camGal.forEach((p,i)=>{const g=groups[groups.length-1];if(g&&p.t-camGal[g[g.length-1]].t<=120)g.push(i);else groups.push([i])});
+ groups.reverse();
+ $('gphotos').innerHTML=groups.map(g=>{const a=camGal[g[0]],z=camGal[g[g.length-1]];
+  return `<div class="gv">${hm(new Date(a.t*1000))} <span>· ${g.length} photo${g.length==1?'':'s'}${g.length>1?' over '+dur(z.t-a.t):''}</span></div>`+
+  `<div class="grid">${g.map(i=>`<img loading="lazy" src="${camSrc(camGal[i].name)}" alt="" onclick="lbOpen(${i})">`).join('')}</div>`}).join('')||'<div class="empty">No photos on this day.</div>'}
+function camShowGallery(){const g=$('camgal');if(g.hidden){toast('No photos yet');return}g.open=true;g.scrollIntoView({behavior:'smooth',block:'start'})}
+async function camOpen(){if(camOn||!CAM||!CAM.latest)return;const day=CAM.latest.name.split('/')[0];
+ const ph=(await (await fetch('/api/cam/photos?date='+day)).json()).photos||[];if(ph.length)lbOpen(ph.length-1,ph)}
+function lbOpen(i,list){lbList=list||camGal;lbI=i;$('lb').hidden=false;lbShow()}
+function lbShow(){const p=lbList[lbI];if(!p)return;$('lb-img').src=camSrc(p.name);const d=new Date(p.t*1000);
+ $('lb-cap').textContent=`${dayName(ymd(d))} ${hm(d)}:${pad(d.getSeconds())} · ${lbI+1}/${lbList.length}`}
+function lbStep(d){lbI=Math.max(0,Math.min(lbList.length-1,lbI+d));lbShow()}
+function lbClose(){$('lb').hidden=true}
+document.addEventListener('keydown',e=>{if($('lb').hidden)return;if(e.key=='Escape')lbClose();else if(e.key=='ArrowLeft')lbStep(-1);else if(e.key=='ArrowRight')lbStep(1)});
+{let x0=null;const lb=$('lb');lb.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+ lb.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50)lbStep(dx<0?1:-1)})}
+setInterval(camPoll,10000);
+
 /* ── device switcher: the title "Polar · Air", the URL hash keeps the choice ── */
 let DEVS=[],VIEW='polar',PDEV='polar',ADEV=null;
 const EVF={polar:[['','All events'],['lid_open,lid_close,thaw','Feeding'],['pet_near,pet_left,ir_beam,cam_cat,cam_cat_gone','Presence'],['cmd_open,cmd_close,cmd_rotate,cmd_bell,cmd_resume,open_skipped,open_blocked','Manual'],['plans_pushed,plans_deferred,plans_unacked,config_changed','Plans'],['event_code,offline,online,device_error,device_start,zero_state','Device']],
@@ -378,6 +463,7 @@ function setView(){const want=location.hash.slice(1),d=DEVS.find(x=>x.id==want)|
  const keep=$('evf').value;$('evf').innerHTML=EVF[VIEW].map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$('evf').value=EVF[VIEW].some(o=>o[0]==keep)?keep:'';
  const on=$('c-online');on.className='st';on.innerHTML='<i></i>…';$('c-temp').textContent='–';$('foot').textContent='';
  if(VIEW=='air')airLoadCfg().then(airPoll);else{loadCfg().then(poll);loadVisits()}
+ if(VIEW=='polar')camPoll();else if(camOn)camLive(false);
  loadEvents()}
 window.addEventListener('hashchange',setView);
 async function init(){try{DEVS=await (await fetch('/api/devices')).json()}catch(e){DEVS=[]}

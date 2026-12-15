@@ -1,7 +1,7 @@
 // DFRobot DFR1154 ESP32-S3 AI Camera, PCB V1.1 (pins from DFRobot's CameraWebServer example).
 #pragma once
 
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.2.0"
 
 // Camera (OV3660, DVP). No PWDN/RESET lines.
 #define CAM_PIN_PWDN   -1

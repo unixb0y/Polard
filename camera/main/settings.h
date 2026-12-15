@@ -14,6 +14,9 @@ struct Settings {
     int ir_duty = 100;      // IR LED brightness, percent
     bool ir_gray = true;    // feed the model a grayscale image while IR is on
     bool vflip = false, hmirror = false;
+    int photo_every_s = 15; // while the cat stays: a photo every this many seconds (0 = only on arrival)
+    int photo_max = 8;      // photos per visit at most (0 = no photos)
+    int night_boost = 2;    // while dark: 0 off, 1-3 more exposure/gain (grainier but brighter), see detector.cpp
 };
 
 void settings_load();

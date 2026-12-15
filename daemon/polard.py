@@ -21,6 +21,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from zoneinfo import ZoneInfo
 
+from camera import Camera
 from devices import DEVICE_TYPES
 from devices.base import load_json, save_json
 
@@ -36,6 +37,8 @@ GLOBAL_DEFAULTS = {
     "web_host": "127.0.0.1",
     "web_port": 8080,
     "web_password": "",          # if set, the web UI requires it (HTTP Basic, any username)
+    # cat camera pictures (camera.py); "topic_prefix": "" turns it off. Photos in <state dir>/photos/
+    "camera": {"topic_prefix": "polar/cam", "keep_days": 30},
     "devices": [],
 }
 
@@ -99,6 +102,12 @@ class Hub:
             if dcfg["id"] in self.devices:
                 raise SystemExit(f"device id {dcfg['id']!r} is used twice in config.json")
             self.devices[dcfg["id"]] = cls(self, dcfg)
+        if "camera" not in cfg:
+            cfg["camera"] = json.loads(json.dumps(GLOBAL_DEFAULTS["camera"]))
+        ccfg = cfg["camera"] if isinstance(cfg["camera"], dict) else {}
+        ccfg.setdefault("topic_prefix", "polar/cam")   # off only with "topic_prefix": "" (or "camera": null)
+        self.camera = (Camera(self, ccfg, os.path.join(self.state_dir, "photos"))
+                       if isinstance(cfg["camera"], dict) and ccfg["topic_prefix"] else None)
         first = next(iter(self.devices.values()))
         self.client = client or self._make_client(f"polard-{first.serial}")
 
@@ -148,13 +157,23 @@ class Hub:
             for t in d.subscriptions():
                 client.subscribe(t, qos=1 if t.startswith("dl/") else 0)
             d.on_connect()
+        if self.camera:
+            for t in self.camera.subscriptions():
+                client.subscribe(t, qos=0)
 
     def _on_message(self, client, userdata, msg):
         self.route(msg.topic, msg.payload, msg.retain)
 
     def route(self, topic, payload: bytes, retain=False):
         """Hand a message to its device: device topics by their dl/<model>/<serial>/device
-        prefix, other subscribed topics (the camera) by exact match."""
+        prefix, the camera's pictures to self.camera, other subscribed topics (camera presence)
+        by exact match."""
+        if self.camera and self.camera.handles(topic):
+            try:
+                self.camera.on_message(topic, payload, retain)
+            except OSError as e:
+                LOG.error("camera: %s", e)
+            return
         for d in self.devices.values():
             if topic.startswith(d.base + "/"):
                 if retain:
@@ -207,6 +226,34 @@ def make_handler(hub):
             self.end_headers()
             self.wfile.write(body)
 
+        def _jpeg(self, body, cache="no-store"):
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", cache)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _camera_get(self, path):
+            cam = hub.camera
+            if cam is None:
+                return self._json({"error": "no camera configured"}, 404)
+            if path == "/api/cam":
+                return self._json(cam.status())
+            if path == "/api/cam/photos":
+                date = self._query().get("date", [""])[0]
+                return self._json({"date": date, "photos": cam.photos(date)})
+            if path == "/api/cam/frame.jpg":
+                f = cam.live_frame()
+                return self._jpeg(f) if f else self._json({"error": "no live frame"}, 404)
+            if path.startswith("/api/cam/photo/"):
+                p = cam.photo_path(path[len("/api/cam/photo/"):])
+                if not p:
+                    return self._json({"error": "not found"}, 404)
+                with open(p, "rb") as f:
+                    return self._jpeg(f.read(), "private, max-age=31536000, immutable")
+            return self._json({"error": "not found"}, 404)
+
         def _body(self):
             n = int(self.headers.get("Content-Length", 0))
             try:
@@ -244,6 +291,8 @@ def make_handler(hub):
                 return self._json([{"id": d.id, "type": d.TYPE, "serial": d.serial,
                                     "name": d.cfg.get("name") or d.TYPE.capitalize()}
                                    for d in hub.devices.values()])
+            if path == "/api/cam" or path.startswith("/api/cam/"):
+                return self._camera_get(path)
             dev = self._device()
             if dev is None:
                 return self._json({"error": "unknown device"}, 404)
@@ -271,6 +320,11 @@ def make_handler(hub):
             if not self._auth_ok():
                 return self._deny()
             path = self.path.split("?")[0]
+            if path == "/api/cam/live":
+                if hub.camera is None:
+                    return self._json({"ok": False, "error": "no camera configured"}, 404)
+                hub.camera.request_live()
+                return self._json({"ok": True})
             dev = self._device()
             if dev is None:
                 return self._json({"error": "unknown device"}, 404)

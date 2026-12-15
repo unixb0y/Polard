@@ -3,7 +3,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cJSON.h"
 #include "detector.h"
+#include "esp_crt_bundle.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_timer.h"
@@ -11,27 +13,51 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "mqtt_client.h"
+#include "photos.h"
 #include "site_config.h"
 #include "status.h"
 
 static const char *TAG = "net";
 static const char *TOPIC_PRESENCE = SITE_TOPIC_PREFIX "/presence";
 static const char *TOPIC_STATE = SITE_TOPIC_PREFIX "/state";
+static const char *TOPIC_LIVE = SITE_TOPIC_PREFIX "/cmd/live";
 
 static esp_mqtt_client_handle_t s_mqtt;
 static volatile bool s_wifi_up, s_mqtt_up, s_mqtt_started;
 static esp_timer_handle_t s_retry;
+static const bool s_tls = strncmp(SITE_MQTT_URI, "mqtts://", 8) == 0;
 
-static void on_mqtt(void *, esp_event_base_t, int32_t id, void *)
+static void on_data(const esp_mqtt_event_t *e)
+{
+    // One whole message only (commands are tiny, so never split).
+    if (e->current_data_offset != 0 || e->data_len != e->total_data_len) return;
+    if (e->topic_len != (int)strlen(TOPIC_LIVE) || strncmp(e->topic, TOPIC_LIVE, e->topic_len) != 0) return;
+    cJSON *o = cJSON_ParseWithLength(e->data, e->data_len);
+    cJSON *v = o ? cJSON_GetObjectItem(o, "seconds") : nullptr;
+    if (cJSON_IsNumber(v)) photos_live(v->valueint);
+    cJSON_Delete(o);
+}
+
+static void on_mqtt(void *, esp_event_base_t, int32_t id, void *data)
 {
     if (id == MQTT_EVENT_CONNECTED) {
         s_mqtt_up = true;
-        ESP_LOGI(TAG, "MQTT connected");
+        ESP_LOGI(TAG, "MQTT connected%s", s_tls ? " (TLS)" : " WITHOUT TLS");
+        esp_mqtt_client_subscribe(s_mqtt, TOPIC_LIVE, 0);
         // Replace the broker's retained value (maybe the Last Will) with the current state.
         net_publish_presence(detector_status().cat);
     } else if (id == MQTT_EVENT_DISCONNECTED) {
         if (s_mqtt_up) ESP_LOGW(TAG, "MQTT disconnected");
         s_mqtt_up = false;
+    } else if (id == MQTT_EVENT_DATA) {
+        on_data((const esp_mqtt_event_t *)data);
+    } else if (id == MQTT_EVENT_ERROR) {
+        auto *e = (const esp_mqtt_event_t *)data;
+        if (e->error_handle && e->error_handle->error_type == MQTT_ERROR_TYPE_TCP_TRANSPORT) {
+            ESP_LOGW(TAG, "MQTT transport error: tls 0x%x, stack 0x%x, socket errno %d",
+                     e->error_handle->esp_tls_last_esp_err, e->error_handle->esp_tls_stack_err,
+                     e->error_handle->esp_transport_sock_errno);
+        }
     }
 }
 
@@ -39,6 +65,10 @@ static void start_mqtt()
 {
     esp_mqtt_client_config_t c = {};
     c.broker.address.uri = SITE_MQTT_URI;
+    // mqtts://: check the server's certificate (Let's Encrypt) and host name against ESP-IDF's CA bundle
+    if (s_tls) c.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+    c.buffer.size = 4096;  // photos go out in 4 KB pieces
+    c.network.timeout_ms = 15000;
     c.credentials.username = SITE_MQTT_USER;
     c.credentials.authentication.password = SITE_MQTT_PASS;
     c.credentials.client_id = SITE_HOSTNAME;
@@ -105,6 +135,13 @@ void net_start()
 
 bool net_wifi_up() { return s_wifi_up; }
 bool net_mqtt_up() { return s_mqtt_up; }
+bool net_tls() { return s_tls; }
+
+bool net_publish_jpeg(const char *topic, const uint8_t *jpg, size_t len)
+{
+    if (!s_mqtt_up || !s_tls) return false;
+    return esp_mqtt_client_publish(s_mqtt, topic, (const char *)jpg, (int)len, 0, 0) >= 0;
+}
 
 void net_publish_presence(bool cat)
 {

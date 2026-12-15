@@ -1,0 +1,7 @@
+[Unit]
+Description=Copy Caddy's certificate for %i to Mosquitto (MQTT over TLS)
+After=caddy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/polard-mqtt-cert %i

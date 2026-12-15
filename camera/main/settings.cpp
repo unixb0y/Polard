@@ -10,7 +10,7 @@
 #include "nvs.h"
 
 static const char *TAG = "settings";
-static const uint32_t BLOB_VERSION = 1;
+static const uint32_t BLOB_VERSION = 2;
 
 struct Blob {
     uint32_t version;
@@ -83,6 +83,9 @@ char *settings_to_json()
     cJSON_AddBoolToObject(o, "ir_gray", s.ir_gray);
     cJSON_AddBoolToObject(o, "vflip", s.vflip);
     cJSON_AddBoolToObject(o, "hmirror", s.hmirror);
+    cJSON_AddNumberToObject(o, "photo_every_s", s.photo_every_s);
+    cJSON_AddNumberToObject(o, "photo_max", s.photo_max);
+    cJSON_AddNumberToObject(o, "night_boost", s.night_boost);
     char *out = cJSON_PrintUnformatted(o);
     cJSON_Delete(o);
     return out;
@@ -137,6 +140,9 @@ bool settings_update_json(const char *json, char *err, size_t errlen)
     NUM("ir_on_lux", 0, 1000, ir_on_lux, float);
     NUM("ir_off_lux", 0, 1000, ir_off_lux, float);
     NUM("ir_duty", 0, 100, ir_duty, int);
+    NUM("photo_every_s", 0, 3600, photo_every_s, int);
+    NUM("photo_max", 0, 50, photo_max, int);
+    NUM("night_boost", 0, 3, night_boost, int);
 #undef NUM
     if (ok) ok = flag(o, "ir_gray", &s.ir_gray, err, errlen);
     if (ok) ok = flag(o, "vflip", &s.vflip, err, errlen);

@@ -19,58 +19,106 @@ static const char *TAG = "web";
 static char s_auth[160];  // expected "Basic base64(user:pass)", empty = no login
 
 static const char PAGE[] = R"HTML(<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>polard cam</title>
 <style>
-body{font:15px system-ui,sans-serif;margin:0;background:#f6f7f9;color:#222}
-main{max-width:720px;margin:auto;padding:16px}
-h1{font-size:20px;margin:0 0 12px}
-.card{background:#fff;border-radius:10px;padding:12px 14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
-img{width:100%;border-radius:6px;background:#ddd;min-height:120px}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.pill{padding:2px 10px;border-radius:99px;background:#eee}
-.cat{background:#d9f5dd;color:#11602a}
-label{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
-input[type=number]{width:90px}
-button{padding:6px 14px;border-radius:6px;border:1px solid #bbb;background:#fff;cursor:pointer}
-#msg{color:#a33}
-small{color:#777}
+:root{--bg:#f6f4fb;--card:#fff;--line:#ebe7f3;--ink:#1d1a2e;--dim:#77708f;--faint:#b4aec6;--soft:#faf9fd;--acc:#e2449e;--green:#18a95f;--red:#d93a4c}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:auto;padding:16px 14px 32px}
+header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+h1{margin:0 auto 0 2px;font-size:22px;font-weight:800;letter-spacing:-.02em}
+.pill{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--dim);background:#fff;border:1px solid var(--line);padding:4px 10px;border-radius:99px;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.pill.ok i{background:var(--green)}.pill.bad{color:var(--red);border-color:#f3c6cc}.pill.bad i{background:var(--red)}
+.pill.cat{color:var(--green);background:#e3f8ec;border-color:#e3f8ec;font-weight:600}.pill.cat i{background:var(--green);animation:p 1.6s infinite}
+@keyframes p{from{box-shadow:0 0 0 0 #18a95f77}to{box-shadow:0 0 0 8px #18a95f00}}
+.card{background:var(--card);border-radius:20px;box-shadow:0 1px 2px #1d1a2e0d,0 8px 30px -14px #4a2f8a22;padding:16px;margin-bottom:14px}
+.k{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.shot{position:relative;border-radius:14px;overflow:hidden;background:#1d1a2e;aspect-ratio:4/3}
+.shot img{display:block;width:100%;height:100%;object-fit:contain}
+.shot .cap{position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:600;color:#fff;background:#1d1a2e99;padding:2px 9px;border-radius:99px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-top:8px}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.tile{border-radius:14px;padding:9px 11px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.tile small{display:block;font-size:11.5px;font-weight:600;color:var(--dim)}.tile b{font-size:16px;font-variant-numeric:tabular-nums}
+.foot{font-size:12px;color:var(--faint);margin-top:10px}
+.grp{margin-top:14px}.grp:first-of-type{margin-top:4px}
+.grp>.k{margin-bottom:4px;display:block}
+.f{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.grp .f:last-child{border:0}
+.f span{flex:1;font-size:14px}.f span small{display:block;color:var(--dim);font-size:12px}
+input[type=number],select{width:110px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 9px;font:inherit;font-size:15px}
+.sw{position:relative;width:38px;height:22px;flex:none}.sw input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:99px;background:#d9d3ea;transition:.15s}.sw i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.sw input:checked+i{background:var(--acc)}.sw input:checked+i::after{left:19px}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;min-height:40px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}.btn.on{border-color:var(--acc);color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.msg{font-size:13px;color:var(--dim)}.msg.err{color:var(--red)}
+input[type=file]{font:inherit;font-size:13px;flex:1;min-width:0}
 </style></head><body><main>
-<h1>polard cam</h1>
-<div class="card"><img id="snap" alt="snapshot">
-<div class="row" style="margin-top:8px"><button onclick="snap()">Refresh</button>
-<label style="display:inline-flex"><input type="checkbox" id="auto"> auto (2 s)</label>
-<small>blue = ROI, red = counts as cat, yellow = below threshold</small></div></div>
-<div class="card"><div class="row" id="st"></div></div>
-<div class="card"><b>Settings</b> <small>saved on the camera, active right away</small>
-<div id="cfg"></div><div class="row"><button onclick="save()">Save</button><span id="msg"></span></div></div>
-<div class="card"><b>Firmware update</b><div class="row">
-<input type="file" id="fw" accept=".bin"><button onclick="upd()">Upload</button><span id="upmsg"></span></div></div>
+<header><h1>polard cam</h1><span class="pill" id="p-cat"><i></i>…</span><span class="pill" id="p-mqtt"><i></i>MQTT</span><span class="pill" id="p-ir"><i></i>IR</span></header>
+
+<section class="card"><div class="hd"><span class="k">Snapshot</span>
+ <div style="display:flex;gap:6px"><button class="btn" onclick="snap()">Refresh</button><button class="btn" id="auto" onclick="auto(!autoOn)">Auto</button></div></div>
+ <div class="shot"><img id="snap" alt="snapshot"><span class="cap" id="snap-t"></span></div>
+ <div class="legend"><span><b style="background:#0000ff"></b>region of interest</span><span><b style="background:#ff0000"></b>counts as cat</span><span><b style="background:#ffff00"></b>below threshold</span></div>
+</section>
+
+<section class="card"><div class="hd"><span class="k">Status</span></div>
+ <div class="tiles" id="tiles"></div><div class="foot" id="foot"></div>
+</section>
+
+<section class="card"><div class="hd"><span class="k">Settings</span><span class="msg">saved on the camera, active right away</span></div>
+ <div id="cfg"></div>
+ <div class="row"><button class="btn pri" onclick="save()">Save</button><button class="btn" onclick="load()">Undo changes</button><span class="msg" id="msg"></span></div>
+</section>
+
+<section class="card"><div class="hd"><span class="k">Firmware update</span></div>
+ <div class="row" style="margin-top:0"><input type="file" id="fw" accept=".bin"><button class="btn" onclick="upd()">Upload</button></div>
+ <div class="msg" id="upmsg" style="margin-top:8px"></div>
+</section>
 </main><script>
 const $=id=>document.getElementById(id);
-const help={score:'cat threshold (0.3-0.99)',near_frames:'frames before NEAR',leave_s:'seconds before LEAVE',
-roi_x:'ROI x',roi_y:'ROI y',roi_w:'ROI width (0 = whole frame)',roi_h:'ROI height',
-ir_mode:'IR: 0 auto, 1 on, 2 off',ir_on_lux:'IR on below lux',ir_off_lux:'IR off above lux',ir_duty:'IR brightness %',
-ir_gray:'grayscale input while IR is on',vflip:'flip vertically',hmirror:'mirror'};
-let cfg={};
-function snap(){$('snap').src='/snapshot.jpg?'+Date.now()}
-setInterval(()=>{if($('auto').checked)snap()},2000);
+const GROUPS=[
+ ['Detection',{score:['Cat threshold','0.3–0.99; higher = fewer false alarms'],near_frames:['Frames before "cat"','cat frames in a row'],leave_s:['Seconds before "gone"','without a cat frame']}],
+ ['Region of interest',{roi_x:['Left','frame pixels (640×480)'],roi_y:['Top',''],roi_w:['Width','0 = whole frame'],roi_h:['Height','']}],
+ ['Night',{ir_mode:['IR light',''],ir_on_lux:['IR on below','lux'],ir_off_lux:['IR off above','lux'],ir_duty:['IR brightness','percent'],night_boost:['Night brightness','0 off, 1–3 brighter but grainier'],ir_gray:['Grayscale under IR','model, photos and snapshot']}],
+ ['Photos to polard',{photo_every_s:['Photo every','seconds while the cat stays; 0 = on arrival only'],photo_max:['Photos per visit','0 = none']}],
+ ['Image',{vflip:['Flip vertically',''],hmirror:['Mirror','']}]];
+let cfg={},autoOn=false,autoT=null;
+function snap(){const t=new Date();$('snap').src='/snapshot.jpg?'+t.getTime();$('snap').onload=()=>{$('snap-t').textContent=t.toLocaleTimeString()}}
+function auto(on){autoOn=on;$('auto').classList.toggle('on',on);clearInterval(autoT);if(on){snap();autoT=setInterval(snap,2000)}}
+function pill(id,cls,txt){$(id).className='pill '+cls;$(id).innerHTML='<i></i>'+txt}
+function up(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h>23?Math.floor(h/24)+' d '+h%24+' h':h?h+' h '+m+' min':m+' min'}
 async function status(){try{const s=await (await fetch('/status')).json();
-$('st').innerHTML=`<span class="pill ${s.cat?'cat':''}">${s.cat?'cat':'no cat'}</span>
-<span>score ${s.score}</span><span>last cat ${s.last_cat_s<0?'never':s.last_cat_s+' s ago'}</span>
-<span>${s.fps} fps, ${s.infer_ms} ms</span><span>lux ${s.lux}</span><span>IR ${s.ir?'on':'off'}</span>
-<span>MQTT ${s.mqtt?'ok':'down'}</span><span>RSSI ${s.rssi}</span><small>fw ${s.fw}, up ${s.up_s} s</small>`}catch(e){}}
-setInterval(status,2000);
-async function load(){cfg=await (await fetch('/config')).json();
-$('cfg').innerHTML=Object.keys(cfg).map(k=>typeof cfg[k]=='boolean'
-?`<label>${help[k]||k}<input type="checkbox" id="c_${k}" ${cfg[k]?'checked':''}></label>`
-:`<label>${help[k]||k}<input type="number" step="any" id="c_${k}" value="${cfg[k]}"></label>`).join('')}
+ pill('p-cat',s.cat?'cat':'',s.cat?'cat at the feeder':'no cat');pill('p-mqtt',s.mqtt?'ok':'bad',s.mqtt?'MQTT':'MQTT down');
+ pill('p-ir',s.ir?'ok':'',s.ir?'IR on':'IR off');
+ const t=[['Score',s.score],['Last cat',s.last_cat_s<0?'never':s.last_cat_s<90?s.last_cat_s+' s ago':up(s.last_cat_s)+' ago'],['Speed',s.fps+' fps'],['Model',s.infer_ms+' ms'],
+  ['Light',s.lux<0?'–':s.lux+' lux'],['Exposure',s.night?'night '+s.night:'day'],['Wi-Fi',s.rssi!=null?s.rssi+' dBm':'–']];
+ $('tiles').innerHTML=t.map(([k,v])=>`<div class="tile"><small>${k}</small><b>${v}</b></div>`).join('');
+ $('foot').textContent=`firmware ${s.fw} · up ${up(s.up_s)}`+(s.ip?' · '+s.ip:'')}
+ catch(e){pill('p-mqtt','bad','camera unreachable')}}
+function field(k,label,help){const v=cfg[k];let inp;
+ if(typeof v=='boolean')inp=`<label class="sw"><input type="checkbox" id="c_${k}" ${v?'checked':''}><i></i></label>`;
+ else if(k=='ir_mode')inp=`<select id="c_${k}">${['auto (light sensor)','always on','always off'].map((n,i)=>`<option value="${i}"${v==i?' selected':''}>${n}</option>`).join('')}</select>`;
+ else inp=`<input type="number" step="any" id="c_${k}" value="${v}">`;
+ return `<div class="f"><span>${label}${help?`<small>${help}</small>`:''}</span>${inp}</div>`}
+async function load(){cfg=await (await fetch('/config')).json();const seen=new Set();
+ let h=GROUPS.map(([g,fs])=>{const ks=Object.keys(fs).filter(k=>k in cfg);ks.forEach(k=>seen.add(k));
+  return ks.length?`<div class="grp"><span class="k">${g}</span>${ks.map(k=>field(k,...fs[k])).join('')}</div>`:''}).join('');
+ const rest=Object.keys(cfg).filter(k=>!seen.has(k));
+ if(rest.length)h+=`<div class="grp"><span class="k">Other</span>${rest.map(k=>field(k,k,'')).join('')}</div>`;
+ $('cfg').innerHTML=h;$('msg').textContent='';$('msg').className='msg'}
 async function save(){const o={};for(const k in cfg){const e=$('c_'+k);o[k]=e.type=='checkbox'?e.checked:Number(e.value)}
-const r=await fetch('/config',{method:'POST',body:JSON.stringify(o)});
-$('msg').textContent=r.ok?'saved':await r.text();if(r.ok){load();snap()}}
-async function upd(){const f=$('fw').files[0];if(!f)return;$('upmsg').textContent='uploading...';
-const r=await fetch('/update',{method:'POST',body:f});$('upmsg').textContent=await r.text()}
-snap();status();load();
+ const r=await fetch('/config',{method:'POST',body:JSON.stringify(o)});
+ if(r.ok){await load();$('msg').textContent='Saved';snap()}else{$('msg').textContent=await r.text();$('msg').className='msg err'}}
+async function upd(){const f=$('fw').files[0];if(!f){$('upmsg').textContent='Choose a .bin file first.';return}
+ $('upmsg').textContent='Uploading… (the camera restarts afterwards)';
+ try{const r=await fetch('/update',{method:'POST',body:f});$('upmsg').textContent=await r.text()}catch(e){$('upmsg').textContent='Upload failed: '+e.message}}
+snap();status();load();setInterval(status,2000);
 </script></body></html>)HTML";
 
 // Standard base64 with padding. Returns the output length (out must hold 4 * ceil(n / 3) + 1).

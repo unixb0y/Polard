@@ -29,6 +29,7 @@ char *status_json()
     float lux = light_lux();
     cJSON_AddNumberToObject(o, "lux", lux < 0 ? -1 : (int)(lux * 10) / 10.0);
     cJSON_AddBoolToObject(o, "ir", light_ir_on());
+    cJSON_AddNumberToObject(o, "night", d.night);
     cJSON_AddBoolToObject(o, "mqtt", net_mqtt_up());
 
     wifi_ap_record_t ap;

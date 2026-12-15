@@ -15,6 +15,7 @@
 #include "img_converters.h"
 #include "light.h"
 #include "net.h"
+#include "photos.h"
 #include "settings.h"
 
 static const char *TAG = "detector";
@@ -131,6 +132,31 @@ static void rect(camera_fb_t *fb, int x1, int y1, int x2, int y2, uint16_t col)
     }
 }
 
+// Exposure for the dark (OV3660 only): night mode lets the sensor lengthen the exposure (lower frame
+// rate), a higher gain ceiling and a brighter exposure target. The OV3660 driver writes the gain
+// ceiling as the raw register value (gain x 16, max 0x3FF = 64x), not as a gainceiling_t level.
+struct Exposure {
+    int night_mode, gain_ceiling, ae_level, brightness;
+};
+static const Exposure EXPOSURE[] = {
+    {0, 0x0F8, -1, 0},  // 0 day: the driver's defaults (15.5x ceiling; ae_level -1 = its default target)
+    {1, 0x200, 1, 0},   // 1: 32x
+    {1, 0x3FF, 2, 1},   // 2: 64x, brighter target
+    {1, 0x3FF, 4, 2},   // 3: brightest, grainiest
+};
+
+static void apply_exposure(int level)
+{
+    sensor_t *sen = esp_camera_sensor_get();
+    if (!sen || sen->id.PID != OV3660_PID) return;
+    const Exposure &e = EXPOSURE[level];
+    sen->set_aec2(sen, e.night_mode);
+    sen->set_gainceiling(sen, (gainceiling_t)e.gain_ceiling);
+    sen->set_ae_level(sen, e.ae_level);
+    sen->set_brightness(sen, e.brightness);
+    ESP_LOGI(TAG, "exposure: %s", level ? "night" : "day");
+}
+
 struct Box {
     int x1, y1, x2, y2;
     float score;
@@ -139,6 +165,8 @@ struct Box {
 static void task(void *)
 {
     uint32_t gen = 0;
+    int night = 0;  // exposure level in use (the camera starts with day exposure)
+    bool dark = false;
     int hits = 0;
     bool present = false;
     int64_t last_hit = -1, fps_t0 = esp_timer_get_time() / 1000;
@@ -155,6 +183,16 @@ static void task(void *)
                 sen->set_vflip(sen, s.vflip);
                 sen->set_hmirror(sen, s.hmirror);
             }
+        }
+        // Dark like the IR switch: below ir_on_lux, light again above ir_off_lux (also with IR off);
+        // without the light sensor: while the IR LED is on.
+        float lux = light_lux();
+        if (lux >= 0) dark = dark ? !(lux > s.ir_off_lux) : lux < s.ir_on_lux;
+        else dark = light_ir_on();
+        int want_night = dark ? s.night_boost : 0;
+        if (want_night != night) {
+            night = want_night;
+            apply_exposure(night);
         }
 
         camera_fb_t *fb = esp_camera_fb_get();
@@ -209,6 +247,7 @@ static void task(void *)
             ESP_LOGI(TAG, "LEAVE");
             net_publish_presence(false);
         }
+        photos_frame(fb, present, now);  // before the snapshot below draws boxes into the frame
 
         fps_frames++;
         if (now - fps_t0 >= 5000) {
@@ -225,9 +264,12 @@ static void task(void *)
         s_st.fps = fps;
         s_st.frames++;
         s_st.infer_ms = infer_ms;
+        s_st.night = night;
         xSemaphoreGive(s_st_lock);
 
         if (s_snap_want) {
+            // the same picture as the photos: gray while IR is on
+            if (s.ir_gray && light_ir_on()) rgb565_gray(fb->buf, fb->len / 2);
             if (rw != fb->width || rh != fb->height) rect(fb, rx, ry, rx + rw - 1, ry + rh - 1, 0x001F);
             for (int i = 0; i < n; i++) {
                 rect(fb, boxes[i].x1, boxes[i].y1, boxes[i].x2, boxes[i].y2,

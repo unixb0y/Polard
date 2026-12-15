@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys polard.py / webui.html / protocol.py / devices/*.py to /opt/polard: checks the Python files parse,
+# Deploys polard.py / camera.py / webui.html / protocol.py / devices/*.py to /opt/polard: checks the Python files parse,
 # keeps a backup of what it replaces, restarts polard and shows the first log lines.
 #   sudo ~/polard-deploy.sh                  from your home folder (files are removed after deploying)
 #   sudo ~/polard-deploy.sh ~/polard/daemon  from a repo copy (files stay)
@@ -13,7 +13,7 @@ DEST=/opt/polard
 BACKUP="$DEST/backup/$(date +%Y%m%d-%H%M%S)"
 
 files=()
-for f in polard.py webui.html protocol.py $(cd "$SRC" && ls devices/*.py 2>/dev/null); do
+for f in polard.py camera.py webui.html protocol.py $(cd "$SRC" && ls devices/*.py 2>/dev/null); do
   [ -f "$SRC/$f" ] && files+=("$f")
 done
 if [ ${#files[@]} -eq 0 ]; then
