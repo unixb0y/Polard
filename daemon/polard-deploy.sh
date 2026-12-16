@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys polard.py / camera.py / webui.html / protocol.py / devices/*.py to /opt/polard: checks the Python files parse,
+# Deploys polard.py / camera.py / webui.html / protocol.py / devices/*.py / icons/*.png to /opt/polard: checks the Python files parse,
 # keeps a backup of what it replaces, restarts polard and shows the first log lines.
 #   sudo ~/polard-deploy.sh                  from your home folder (files are removed after deploying)
 #   sudo ~/polard-deploy.sh ~/polard/daemon  from a repo copy (files stay)
@@ -13,7 +13,7 @@ DEST=/opt/polard
 BACKUP="$DEST/backup/$(date +%Y%m%d-%H%M%S)"
 
 files=()
-for f in polard.py camera.py webui.html protocol.py $(cd "$SRC" && ls devices/*.py 2>/dev/null); do
+for f in polard.py camera.py webui.html protocol.py $(cd "$SRC" && ls devices/*.py icons/*.png 2>/dev/null); do
   [ -f "$SRC/$f" ] && files+=("$f")
 done
 if [ ${#files[@]} -eq 0 ]; then
@@ -37,6 +37,8 @@ for f in "${files[@]}"; do
   echo "deployed $f"
 done
 echo "backup of the old files: $BACKUP"
+# keep the 10 newest backups
+ls -1d "$DEST"/backup/*/ 2>/dev/null | sort | head -n -10 | xargs -r rm -rf
 
 systemctl restart polard
 sleep 6

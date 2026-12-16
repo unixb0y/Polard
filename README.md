@@ -1,16 +1,54 @@
-# polard — run your PETLIBRO feeders from your own server (no cloud, no Docker)
+<div align="center">
 
-A tiny local "cloud" for PETLIBRO feeders. The feeders talk **plain MQTT** to your own Mosquitto
-broker instead of PetLibro's; a small daemon plays the part of the cloud (answers the devices'
-NTP, echoes the events they expect, writes feeding plans) and gives you a web UI for status,
-schedules, manual control and an event log.
+<img src="docs/img/icon-violet.png" alt="polard icon: a wooden stump with cat ears" width="128">
 
-Supported devices:
+# polard
+
+**Run your PETLIBRO feeders from your own server. No cloud, no Docker, no Home Assistant.**
+
+[![tests](https://github.com/unixb0y/Polard/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/unixb0y/Polard/actions/workflows/tests.yml)
+[![firmware](https://github.com/unixb0y/Polard/actions/workflows/firmware.yml/badge.svg?branch=main)](https://github.com/unixb0y/Polard/actions/workflows/firmware.yml)
+[![unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Funixb0y%2FPolard%2Fbadges%2Ftests.json&logo=python&logoColor=white)](https://github.com/unixb0y/Polard/actions/workflows/tests.yml)
+<br>
+[![Python](https://img.shields.io/badge/python-3.9%20%E2%80%93%203.13-3776AB?logo=python&logoColor=white)](daemon/)
+[![ESP-IDF](https://img.shields.io/badge/ESP--IDF-6.0-E7352C?logo=espressif&logoColor=white)](camera/)
+[![dependencies](https://img.shields.io/badge/dependencies-paho--mqtt%20only-1d1a2e)](daemon/requirements.txt)
+[![MQTT](https://img.shields.io/badge/MQTT-Mosquitto-3C5280?logo=eclipsemosquitto&logoColor=white)](mosquitto/)
+[![systemd](https://img.shields.io/badge/runs%20on-systemd-30D475?logo=linux&logoColor=white)](systemd/)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+
+[Install](#installation) · [Web UI](#the-web-ui) · [How feeding works](#how-feeding-works) · [Cat camera](camera/README.md) · [Safety](#safety-from-the-firmware-analysis) · [Protocol notes](docs/API.md)
+
+</div>
+
+---
+
+polard is a tiny local "cloud" for PETLIBRO feeders. The feeders talk **plain MQTT** to your own
+Mosquitto broker instead of PetLibro's. A small daemon plays the part of the cloud: it answers the
+devices' NTP requests, echoes the events they expect and writes their feeding plans. It also gives
+you a web UI for status, schedules, manual control and an event log.
+
+## Highlights
+
+- **Your feeders, your server.** Two systemd services (`mosquitto` and `polard`), well under 80 MB
+  of RAM. Meals keep running from the feeders' own memory if the server is down.
+- **Polar wet food feeder:** feeding windows per cup (scheduled, meal, or when the cat shows up),
+  thawing, lid control, visit tracking.
+- **Air dry food feeder:** weekly meals in portions, handled correctly across daylight saving time
+  changes, without double meals.
+- **Optional cat camera:** ESP32-S3 firmware that detects the cat on the device itself, opens the Polar
+  when she's there, and sends photos and a live view to the web UI. Pictures travel **only over TLS**.
+- **Safe by design:** never sends the commands that unbind the feeder or weaken its anti-pinch
+  protection (see [Safety](#safety-from-the-firmware-analysis)).
+- **Small and tested:** standard-library Python plus `paho-mqtt`, unit tests that need no broker or feeder.
+
+## Supported devices
 
 | Device | Model | What polard does |
 |---|---|---|
 | **Polar** wet food feeder | PLAF109 | three cups, lid, feeding windows (scheduled / meal / on‑cat), thaw, cat presence from the bowl IR or a camera |
 | **Air WiFi** dry food feeder | PLAF108 | weekly meal schedule in portions, feed now, light, battery / mains, hopper level |
+| **polard-cam** (optional) | DFRobot DFR1154 | cat detection on the device, presence for the Polar, photos and live view ([camera/](camera/README.md)) |
 
 ```
 Polar ─┐                                                   ┌─► web UI (127.0.0.1:8080)
@@ -18,18 +56,32 @@ Air  ──┼─ plain MQTT 1883 ─►  Mosquitto  ◄── polard daemon ─
 camera ┘   (router sends the feeders' 1883 traffic here)    └─► one config, one event log
 ```
 
-Two systemd services on your server — `mosquitto` (broker) and `polard` (daemon). The Polar's
-protocol is vendored from `sweidinger/ha-polar-local` (MIT); the Air's is documented in
-[docs/API-air.md](docs/API-air.md). No Docker, no Home Assistant. Footprint is tiny (well under
-~80 MB RAM).
+The Polar's protocol is vendored from `sweidinger/ha-polar-local` (MIT); the Air's is documented
+in [docs/API-air.md](docs/API-air.md).
 
-> ⚠️ Unofficial, and it drives devices that feed an animal. Test with the bowl **empty** while
+> [!WARNING]
+> Unofficial, and it drives devices that feed an animal. Test with the bowl **empty** while
 > you're at home. The daemon never sends NTP code 2030 and never writes the Polar's anti‑pinch
-> thresholds — both would be dangerous (see "Safety").
+> thresholds. Both would be dangerous (see [Safety](#safety-from-the-firmware-analysis)).
+
+## Contents
+
+- [Installation](#installation)
+- [The web UI](#the-web-ui)
+- [How feeding works](#how-feeding-works)
+- [Safety](#safety-from-the-firmware-analysis)
+- [Reverting to the PetLibro cloud](#reverting-to-the-petlibro-cloud)
+- [Updating / removing](#updating--removing)
+- [Development](#development)
+- [Files](#files)
+- [Credits](#credits)
+- [License](#license)
 
 ---
 
-## Before you start
+## Installation
+
+### Before you start
 
 - A server (Debian/Ubuntu or Fedora/RHEL/Rocky) with root/sudo, reachable from your home.
 - A home router that can redirect one device's traffic (e.g. a MikroTik dst‑nat rule), or
@@ -38,7 +90,7 @@ protocol is vendored from `sweidinger/ha-polar-local` (MIT); the Air's is docume
   MQTT login over Bluetooth). You don't need the app afterwards — the Air's schedule then lives
   in polard's web UI.
 
-## Step 1 — Capture each feeder's MQTT login (one time per feeder)
+### Step 1 — Capture each feeder's MQTT login (one time per feeder)
 
 Every feeder logs in with its own username/password, only visible when it connects.
 `tools/mqtt_relay.py` forwards to the real PetLibro broker (so the feeder keeps working) and
@@ -55,7 +107,7 @@ and after a few seconds `capture/credentials.json` has `client_id` (= serial), `
 `password`. Ctrl‑C, undo the redirect, and keep the file private. The relay is pure
 standard‑library Python — no Docker or pip needed.
 
-## Step 2 — Install on the server
+### Step 2 — Install on the server
 
 ```bash
 sudo ./install.sh
@@ -64,7 +116,7 @@ sudo ./install.sh
 Installs Mosquitto + the daemon (in a venv), creates a `polard` service user, writes the
 systemd unit and the Mosquitto listener drop‑in. It does **not** start `polard` yet.
 
-## Step 3 — Broker logins and access rules
+### Step 3 — Broker logins and access rules
 
 ```bash
 sudo scripts/add-logins.sh '<polar-username>' '<polar-password>' '<a-long-daemon-password>'
@@ -78,7 +130,7 @@ every login to its own topics (a feeder only to its model's `dl/<MODEL>/…`, th
 `polar/cam/#` plus polard's live-view command); it reloads Mosquitto, so connected feeders stay connected. A login that isn't in
 the ACL gets no access.
 
-## Step 4 — Configure and start
+### Step 4 — Configure and start
 
 ```bash
 sudoedit /var/lib/polard/config.json
@@ -104,7 +156,7 @@ One file for everything. Shared settings at the top, one entry per feeder in `de
 - `install.sh` copies `data/config.example.json` here: one Polar and one Air with placeholder
   serials. Remove the entry for a feeder you don't have.
 
-## Step 5 — Point the feeders at your broker
+### Step 5 — Point the feeders at your broker
 
 The feeders connect to `mqtt.us.petlibro.com:1883`. Redirect that traffic to your server:
 
@@ -123,7 +175,7 @@ The feeders connect to `mqtt.us.petlibro.com:1883`. Redirect that traffic to you
 Power‑cycle the feeders. In the log you'll see each one's heartbeat, an NTP request answered, a
 `DEVICE_START_EVENT`, and its plans being pushed (and, for the Air, `plans_acked`).
 
-## Step 6 — Lock it down
+### Step 6 — Lock it down
 
 1. **Firewall the broker.** 1883 must be reachable from your home only (e.g. a cloud‑firewall
    rule, or `ufw allow from <home-IP> to any port 1883 proto tcp` + `ufw deny 1883`).
@@ -181,6 +233,11 @@ It adds a listener on 8883 (the feeders stay on 1883), copies the certificate, a
 daily, restarting Mosquitto after a renewal. Open 8883/tcp in your hoster's firewall too, only
 from your home IP.
 
+**Disk space** — everything polard keeps is capped. The event log drops events older than
+`events_keep_days` (180) and never grows past `events_max_mb` (50 MB). Photos go after
+`camera.keep_days` (30), or earlier, oldest day first, when they exceed `camera.max_mb`
+(2000 MB; today's photos are never deleted). `polard-deploy.sh` keeps its 10 newest backups.
+
 **Air** — weekly meals: time, portions (1–10), weekdays, chime. polard keeps them in local time
 and sends them in UTC, as the feeder expects. The firmware doesn't move plans when daylight
 saving time starts or ends, so polard re‑sends them with the new offset; when the clocks go back
@@ -214,11 +271,32 @@ sudo ./uninstall.sh          # remove polard (keeps /var/lib/polard)
 sudo ./uninstall.sh --purge  # also delete config + events
 ```
 
-Tests (standard library only, no broker or feeder needed):
+## Development
+
+Unit tests use the standard library only and need no broker or feeder (a fake MQTT client records
+what polard would send):
 
 ```bash
 cd daemon && python3 -m unittest discover -s tests -v
 ```
+
+The camera firmware builds with ESP-IDF 6.0 (see [camera/README.md](camera/README.md)):
+
+```bash
+cd camera && cp main/site_config.example.h main/site_config.h   # then fill in your Wi-Fi and MQTT login
+idf.py set-target esp32s3 build
+```
+
+GitHub Actions runs on every push and pull request:
+
+- **tests** ([`tests.yml`](.github/workflows/tests.yml)): the unit tests on Python 3.9 to 3.13 (3.9 is what Rocky Linux 9 ships), a
+  compile check, and `bash -n` plus shellcheck on the shell scripts. On `main` it also publishes the
+  test count for the badge to the `badges` branch.
+- **firmware** ([`firmware.yml`](.github/workflows/firmware.yml)): builds the camera firmware with
+  the example site config and keeps the binaries as a downloadable artifact.
+
+Device logins (`credentials.json`), relay captures (`*.jsonl`), the real `config.json` and the
+camera's `site_config.h` are gitignored. Keep them out of commits and issues.
 
 ## Files
 
@@ -244,17 +322,36 @@ daemon/devices/air.py            Air (PLAF108)
 daemon/camera.py                 the cat camera's photos and live view
 daemon/protocol.py               vendored verbatim from sweidinger/ha-polar-local (MIT)
 daemon/webui.html                the web UI
+daemon/icons/                    browser tab and home screen icons (served at /icons/)
 daemon/polard-deploy.sh          deploy from a folder with backup + status
 daemon/tests/                    unit tests
 docs/API.md, docs/API-air.md     MQTT protocol notes (Polar, Air)
+docs/img/                        the polard icon (violet is the one in use; navy and cyan alternatives)
+.github/workflows/               CI: unit tests + shell checks, camera firmware build
+LICENSE, THIRD_PARTY_LICENSES.md GPL-3.0-or-later; MIT notice for the vendored files
 data/config.example.json         starting config (copied by install.sh)
 camera/                          cat detection camera firmware (ESP-IDF), see camera/README.md
 tools/mqtt_relay.py              capture relay (from sweidinger/ha-polar-local)
 ```
 
-Credit: the Polar's MQTT protocol and the relay come from
-**[sweidinger/ha-polar-local](https://github.com/sweidinger/ha-polar-local)** (MIT). This project
-reuses its `protocol.py` unchanged and reimplements the thin broker/scheduler/web layer so it
-runs standalone as plain systemd services. The Air's plan format was confirmed against the
-Granary notes in **[ethayer/petlibro-local](https://github.com/ethayer/petlibro-local)** (MIT),
-whose daylight‑saving approach polard follows.
+## Credits
+
+- The Polar's MQTT protocol and the capture relay come from
+  **[sweidinger/ha-polar-local](https://github.com/sweidinger/ha-polar-local)** (MIT). polard reuses
+  its `protocol.py` unchanged and reimplements the thin broker, scheduler and web layer so it runs
+  standalone as plain systemd services.
+- The Air's plan format was confirmed against the Granary notes in
+  **[ethayer/petlibro-local](https://github.com/ethayer/petlibro-local)** (MIT), whose daylight
+  saving approach polard follows.
+- The camera runs Espressif's [`cat_detect`](https://components.espressif.com/components/espressif/cat_detect)
+  model and [`esp32-camera`](https://github.com/espressif/esp32-camera) driver.
+
+polard is an independent project, not affiliated with or endorsed by PETLIBRO. Product names are
+used only to say which devices it works with.
+
+## License
+
+polard is free software under the [GNU General Public License v3.0 or later](LICENSE): you may use,
+study, share and change it, and if you distribute it, changed or not, you pass on the same freedoms
+with the source code. `daemon/protocol.py` and `tools/mqtt_relay.py` come from ha-polar-local and
+stay under their MIT license; see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

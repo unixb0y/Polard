@@ -1,0 +1,86 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  daemon:
+    name: daemon (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Compile
+        run: python -m compileall -q daemon tools
+
+      - name: Unit tests
+        working-directory: daemon
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/unittest.log"
+
+      - name: Test count for the badge
+        if: always() && matrix.python == '3.12'
+        run: |
+          log="$RUNNER_TEMP/unittest.log"
+          ran=$(grep -oE '^Ran [0-9]+' "$log" | grep -oE '[0-9]+' || echo 0)
+          bad=0; for n in $(grep -oE '(failures|errors)=[0-9]+' "$log" | grep -oE '[0-9]+'); do bad=$((bad + n)); done
+          skip=$(grep -oE 'skipped=[0-9]+' "$log" | grep -oE '[0-9]+' || true); skip=${skip:-0}
+          total=$((ran - skip)); passed=$((total - bad))
+          color=brightgreen; [ "$bad" -eq 0 ] && [ "$total" -gt 0 ] || color=red
+          mkdir -p badges
+          printf '{"schemaVersion":1,"label":"tests","message":"%s/%s passed","color":"%s"}\n' \
+            "$passed" "$total" "$color" > badges/tests.json
+          cat badges/tests.json
+
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.python == '3.12'
+        with:
+          name: badges
+          path: badges/
+
+  shell:
+    name: shell scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax and shellcheck (errors only)
+        run: |
+          files=$(git ls-files '*.sh')
+          for f in $files; do bash -n "$f"; done
+          shellcheck -S error $files
+
+  # Publishes badges/tests.json to the "badges" branch, read by the README's test badge.
+  badge:
+    needs: daemon
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: badges
+          path: badges
+      - name: Push to the badges branch
+        run: |
+          cd badges
+          git init -q -b badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests.json
+          git commit -q -m "Test badge for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" badges

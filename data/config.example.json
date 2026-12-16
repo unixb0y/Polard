@@ -7,7 +7,9 @@
   "web_host": "127.0.0.1",
   "web_port": 8080,
   "web_password": "",
-  "camera": {"topic_prefix": "polar/cam", "keep_days": 30},
+  "camera": {"topic_prefix": "polar/cam", "keep_days": 30, "max_mb": 2000},
+  "events_keep_days": 180,
+  "events_max_mb": 50,
   "devices": [
     {
       "id": "polar",

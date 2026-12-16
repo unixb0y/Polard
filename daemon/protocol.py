@@ -1,6 +1,6 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Vendored verbatim from sweidinger/ha-polar-local (custom_components/polar_local/
-# protocol.py), MIT License, Copyright (c) 2026 sweidinger.
+# protocol.py), MIT License, Copyright (c) 2026 sweidinger. See THIRD_PARTY_LICENSES.md.
 # This file is the reverse-engineered Polar protocol (NTP replies, event echoes,
 # plan building, the never-send-2030 rule). Kept unchanged so the safety-critical
 # bits stay identical to the upstream, tested implementation.

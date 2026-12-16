@@ -83,6 +83,20 @@ class CameraTest(unittest.TestCase):
         days = [d["date"] for d in self.cam.days()]
         self.assertEqual(days, [datetime.fromtimestamp(time.time(), self.hub.tz).strftime("%Y-%m-%d")])
 
+    def test_size_cap_deletes_oldest_days_not_today(self):
+        self.cam.cfg["max_mb"] = 0.0005                       # ~520 bytes: room for about four photos
+        now = time.time()
+        for d in (3, 2, 1):
+            for _ in range(3):
+                self.cam.save_photo(JPEG, when=now - d * 86400)
+        for _ in range(8):
+            self.cam.save_photo(JPEG, when=now)
+        self.cam.prune(now=now, force=True)
+        days = self.cam.days()
+        self.assertEqual([d["date"] for d in days],
+                         [datetime.fromtimestamp(now, self.hub.tz).strftime("%Y-%m-%d")])
+        self.assertEqual(days[0]["count"], 8)                  # today is never deleted
+
     def test_live_frame_and_request(self):
         self.assertIsNone(self.cam.live_frame())
         self.hub.route("polar/cam/frame", JPEG)

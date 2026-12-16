@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# From sweidinger/ha-polar-local, MIT License, Copyright (c) 2026 sweidinger.
+# See THIRD_PARTY_LICENSES.md. The rest of polard is GPL-3.0-or-later.
 """Transparent MQTT relay for the PETLIBRO Polar (credential capture / protocol logging).
 
 Listens on :1883, forwards every byte to the Petlibro broker and logs the decoded MQTT

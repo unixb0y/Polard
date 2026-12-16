@@ -184,7 +184,8 @@ class Air(Device):
             pass
         else:
             # not seen in the capture yet (hopper empty, jam, ...): keep it for the protocol notes
-            self.log_event("device_event", cmd=cmd, data=json.dumps(d)[:300])
+            # whole message (up to 4000 chars), so new events can be decoded without debug logging
+            self.log_event("device_event", cmd=cmd, data=json.dumps(d)[:4000])
 
     def _attrs(self, d):
         s = self.state

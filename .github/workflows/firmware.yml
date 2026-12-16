@@ -1,0 +1,49 @@
+name: firmware
+
+on:
+  push:
+    branches: [main]
+    paths: ["camera/**", ".github/workflows/firmware.yml"]
+  pull_request:
+    paths: ["camera/**", ".github/workflows/firmware.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  camera:
+    name: camera (ESP-IDF ${{ matrix.idf }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        idf: ["v6.0.1"]
+    steps:
+      - uses: actions/checkout@v4
+
+      # site_config.h holds the real Wi-Fi and MQTT secrets and is never committed;
+      # CI builds with the example's placeholders.
+      - name: Placeholder site config
+        run: cp camera/main/site_config.example.h camera/main/site_config.h
+
+      - name: Build
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: ${{ matrix.idf }}
+          target: esp32s3
+          path: camera
+
+      - name: Firmware size
+        run: ls -l camera/build/*.bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: polard-cam-firmware
+          path: |
+            camera/build/polard-cam.bin
+            camera/build/bootloader/bootloader.bin
+            camera/build/partition_table/partition-table.bin
+            camera/build/ota_data_initial.bin
+            camera/build/flasher_args.json
+          if-no-files-found: warn

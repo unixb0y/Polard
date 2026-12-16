@@ -31,6 +31,7 @@ char *status_json()
     cJSON_AddBoolToObject(o, "ir", light_ir_on());
     cJSON_AddNumberToObject(o, "night", d.night);
     cJSON_AddBoolToObject(o, "mqtt", net_mqtt_up());
+    cJSON_AddBoolToObject(o, "tls", net_tls());
 
     wifi_ap_record_t ap;
     if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) cJSON_AddNumberToObject(o, "rssi", ap.rssi);

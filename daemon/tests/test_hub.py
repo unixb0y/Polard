@@ -142,3 +142,39 @@ class DeviceTypesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EventLogTrimTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, "events.jsonl")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def write(self, ts):
+        with open(self.path, "w") as f:
+            for t in ts:
+                f.write(json.dumps({"t": t, "dev": "polar", "type": "pet_near", "pad": "x" * 100}) + "\n")
+
+    def test_old_events_dropped(self):
+        now = 1_800_000_000
+        self.write([now - 200 * 86400, now - 100 * 86400, now - 10])
+        log = polard.EventLog(self.path, keep_days=180, max_mb=50)
+        log.trim(now=now, force=True)
+        self.assertEqual([e["t"] for e in log.read()], [now - 10, now - 100 * 86400])
+
+    def test_size_cap_keeps_newest(self):
+        now = 1_800_000_000
+        self.write([now - i for i in range(2000, 0, -1)])       # ~250 KB, oldest first
+        log = polard.EventLog(self.path, keep_days=180, max_mb=0.1)
+        log.trim(now=now, force=True)
+        self.assertLessEqual(os.path.getsize(self.path), 0.1 * 1024 * 1024)
+        self.assertEqual(log.read(1)[0]["t"], now - 1)            # the newest survived
+
+    def test_nothing_to_do_leaves_file(self):
+        now = 1_800_000_000
+        self.write([now - 5, now - 1])
+        before = os.stat(self.path).st_mtime_ns
+        polard.EventLog(self.path).trim(now=now, force=True)
+        self.assertEqual(os.stat(self.path).st_mtime_ns, before)

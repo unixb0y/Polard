@@ -94,7 +94,7 @@ function auto(on){autoOn=on;$('auto').classList.toggle('on',on);clearInterval(au
 function pill(id,cls,txt){$(id).className='pill '+cls;$(id).innerHTML='<i></i>'+txt}
 function up(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h>23?Math.floor(h/24)+' d '+h%24+' h':h?h+' h '+m+' min':m+' min'}
 async function status(){try{const s=await (await fetch('/status')).json();
- pill('p-cat',s.cat?'cat':'',s.cat?'cat at the feeder':'no cat');pill('p-mqtt',s.mqtt?'ok':'bad',s.mqtt?'MQTT':'MQTT down');
+ pill('p-cat',s.cat?'cat':'',s.cat?'cat at the feeder':'no cat');pill('p-mqtt',!s.mqtt?'bad':s.tls?'ok':'',!s.mqtt?'MQTT down':s.tls?'MQTT · encrypted':'MQTT unencrypted · no photos');
  pill('p-ir',s.ir?'ok':'',s.ir?'IR on':'IR off');
  const t=[['Score',s.score],['Last cat',s.last_cat_s<0?'never':s.last_cat_s<90?s.last_cat_s+' s ago':up(s.last_cat_s)+' ago'],['Speed',s.fps+' fps'],['Model',s.infer_ms+' ms'],
   ['Light',s.lux<0?'–':s.lux+' lux'],['Exposure',s.night?'night '+s.night:'day'],['Wi-Fi',s.rssi!=null?s.rssi+' dBm':'–']];

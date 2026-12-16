@@ -6,7 +6,8 @@
   <prefix>/cmd/live  polard -> camera: {"seconds": N} = send live frames for N more seconds
 
 Presence (<prefix>/presence) belongs to the Polar device (devices/polar.py), not here.
-Photos older than keep_days are deleted (whole days).
+Photos older than keep_days are deleted (whole days), and if they still take more than max_mb, the
+oldest days go too (never today).
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from datetime import datetime, timedelta
 
 LOG = logging.getLogger("polard")
 
-DEFAULTS = {"topic_prefix": "polar/cam", "keep_days": 30}
+DEFAULTS = {"topic_prefix": "polar/cam", "keep_days": 30, "max_mb": 2000}
 MAX_JPEG = 3 * 1024 * 1024
 FRAME_FRESH_S = 6        # a live frame older than this is not shown
 LIVE_S = 45              # one request keeps the camera sending this long; the UI repeats it while open
@@ -113,13 +114,30 @@ class Camera:
             return
         self._last_prune = now
         keep = int(self.cfg.get("keep_days") or 0)
-        if keep <= 0:
-            return
-        oldest = (datetime.fromtimestamp(now, self.hub.tz) - timedelta(days=keep)).strftime("%Y-%m-%d")
-        for day in self.days():
-            if day["date"] < oldest:
-                shutil.rmtree(os.path.join(self.dir, day["date"]), ignore_errors=True)
-                LOG.info("camera photos of %s deleted (older than %d days)", day["date"], keep)
+        today = datetime.fromtimestamp(now, self.hub.tz)
+        days = self.days()                                   # newest first
+        if keep > 0:
+            oldest = (today - timedelta(days=keep)).strftime("%Y-%m-%d")
+            for day in [d for d in days if d["date"] < oldest]:
+                self._delete_day(day["date"], f"older than {keep} days")
+            days = [d for d in days if d["date"] >= oldest]
+        limit = float(self.cfg.get("max_mb") or 0) * 1024 * 1024
+        if limit > 0:
+            sizes = {d["date"]: self._day_bytes(d["date"]) for d in days}
+            total = sum(sizes.values())
+            for day in reversed(days):                       # oldest first
+                if total <= limit or day["date"] == today.strftime("%Y-%m-%d"):
+                    break
+                self._delete_day(day["date"], f"photos over {self.cfg['max_mb']} MB")
+                total -= sizes[day["date"]]
+
+    def _day_bytes(self, date):
+        d = os.path.join(self.dir, date)
+        return sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d))
+
+    def _delete_day(self, date, why):
+        shutil.rmtree(os.path.join(self.dir, date), ignore_errors=True)
+        LOG.info("camera photos of %s deleted (%s)", date, why)
 
     def days(self):
         """[{date, count}], newest first."""

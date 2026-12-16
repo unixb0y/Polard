@@ -38,7 +38,9 @@ GLOBAL_DEFAULTS = {
     "web_port": 8080,
     "web_password": "",          # if set, the web UI requires it (HTTP Basic, any username)
     # cat camera pictures (camera.py); "topic_prefix": "" turns it off. Photos in <state dir>/photos/
-    "camera": {"topic_prefix": "polar/cam", "keep_days": 30},
+    "camera": {"topic_prefix": "polar/cam", "keep_days": 30, "max_mb": 2000},
+    "events_keep_days": 180,     # event log: older events are deleted (visit stats need up to 60 days)
+    "events_max_mb": 50,         # … and it never grows past this
     "devices": [],
 }
 
@@ -48,11 +50,16 @@ EVENTS_PATH = os.environ.get("POLARD_EVENTS", "/data/events.jsonl")
 
 
 class EventLog:
-    """events.jsonl, one JSON object per line, each with "dev" (the device id)."""
+    """events.jsonl, one JSON object per line, each with "dev" (the device id).
+    Trimmed at most once an hour: events older than keep_days go, and if the file is still over
+    max_mb, the oldest go until it is at 80 % of that."""
 
-    def __init__(self, path):
+    def __init__(self, path, keep_days=180, max_mb=50):
         self.path = path
+        self.keep_days = keep_days
+        self.max_bytes = int(max_mb * 1024 * 1024)
         self.lock = threading.Lock()
+        self._last_trim = 0.0
 
     def log(self, dev, etype, **data):
         rec = {"t": int(time.time()), "dev": dev, "type": etype, **data}
@@ -60,6 +67,45 @@ class EventLog:
             with open(self.path, "a") as f:
                 f.write(json.dumps(rec) + "\n")
         LOG.info("event %s %s %s", dev, etype, data)
+        self.trim()
+
+    @staticmethod
+    def _t(line):
+        try:
+            return int(json.loads(line).get("t", 0))
+        except (ValueError, AttributeError, TypeError):
+            return 0
+
+    def trim(self, now=None, force=False):
+        now = now or time.time()
+        if not force and now - self._last_trim < 3600:
+            return
+        self._last_trim = now
+        cutoff = now - self.keep_days * 86400
+        with self.lock:
+            try:
+                size = os.path.getsize(self.path)
+                with open(self.path) as f:
+                    first = f.readline()
+            except FileNotFoundError:
+                return
+            if size <= self.max_bytes and self._t(first) >= cutoff:
+                return                    # nothing to do (the common case: no full read)
+            with open(self.path) as f:
+                lines = f.readlines()
+            keep = [ln for ln in lines if self._t(ln) >= cutoff]
+            total = sum(len(ln.encode()) for ln in keep)
+            drop = 0
+            if total > self.max_bytes:
+                while drop < len(keep) and total > self.max_bytes * 0.8:
+                    total -= len(keep[drop].encode())
+                    drop += 1
+            keep = keep[drop:]
+            tmp = self.path + ".tmp"
+            with open(tmp, "w") as f:
+                f.writelines(keep)
+            os.replace(tmp, self.path)
+        LOG.info("event log trimmed: %d of %d events kept", len(keep), len(lines))
 
     def read(self, limit=300, types=None, dev=None):
         try:
@@ -93,7 +139,8 @@ class Hub:
         self.state_dir = state_dir or "."
         self.tz = ZoneInfo(cfg["timezone"])
         self.cfg_lock = threading.Lock()
-        self.events = EventLog(events_path)
+        self.events = EventLog(events_path, keep_days=cfg.get("events_keep_days", 180),
+                               max_mb=cfg.get("events_max_mb", 50))
         self.devices = {}
         for dcfg in cfg["devices"]:
             cls = DEVICE_TYPES.get(dcfg.get("type"))
@@ -191,6 +238,10 @@ class Hub:
 
 
 # ── web UI ──
+# the only files served besides webui.html (fixed list, so no path from the URL reaches the disk)
+ICONS = {f"/icons/{n}" for n in ("favicon-32.png", "favicon-64.png", "apple-touch-icon.png")}
+
+
 def make_handler(hub):
     html_path = os.path.join(HERE, "webui.html")
     from urllib.parse import urlparse, parse_qs
@@ -284,6 +335,19 @@ def make_handler(hub):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html")
                 self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if path in ICONS:
+                try:
+                    with open(os.path.join(HERE, "icons", path[len("/icons/"):]), "rb") as f:
+                        body = f.read()
+                except OSError:
+                    return self._json({"error": "not found"}, 404)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "max-age=86400")
                 self.end_headers()
                 self.wfile.write(body)
                 return
