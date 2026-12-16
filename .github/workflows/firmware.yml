@@ -20,7 +20,7 @@ jobs:
       matrix:
         idf: ["v6.0.1"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # site_config.h holds the real Wi-Fi and MQTT secrets and is never committed;
       # CI builds with the example's placeholders.
@@ -37,7 +37,7 @@ jobs:
       - name: Firmware size
         run: ls -l camera/build/*.bin
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: polard-cam-firmware
           path: |

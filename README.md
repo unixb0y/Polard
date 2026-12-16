@@ -289,7 +289,7 @@ idf.py set-target esp32s3 build
 
 GitHub Actions runs on every push and pull request:
 
-- **tests** ([`tests.yml`](.github/workflows/tests.yml)): the unit tests on Python 3.9 to 3.13 (3.9 is what Rocky Linux 9 ships), a
+- **tests** ([`tests.yml`](.github/workflows/tests.yml)): the unit tests on Python 3.9 (what Rocky Linux 9 ships) to 3.13, a
   compile check, and `bash -n` plus shellcheck on the shell scripts. On `main` it also publishes the
   test count for the badge to the `badges` branch.
 - **firmware** ([`firmware.yml`](.github/workflows/firmware.yml)): builds the camera firmware with
