@@ -7,6 +7,8 @@ data/state-*.json
 *.pem
 *.key
 .env
+# Dave's live setup notes (server, domain, logins): read by Claude Code, never committed
+CLAUDE.local.md
 
 # Python
 __pycache__/
